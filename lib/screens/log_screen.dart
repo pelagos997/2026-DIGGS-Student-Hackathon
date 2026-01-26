@@ -4,6 +4,9 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import '../core/pile_session_logic.dart';
 import '../core/audio_processor.dart';
+import '../core/export_service.dart';
+import '../core/hammer_logic.dart';
+import 'bearing_capacity_screen.dart';
 
 class LogScreen extends ConsumerWidget {
   const LogScreen({super.key});
@@ -15,13 +18,12 @@ class LogScreen extends ConsumerWidget {
     final sessionNotifier = ref.read(pileSessionProvider.notifier);
     final audioNotifier = ref.read(audioProcessorProvider.notifier);
 
-    // Listen for new blows
-    ref.listen(audioProcessorProvider.select((s) => s.strokeCount), (
-      prev,
-      next,
-    ) {
-      final currentAudioState = ref.read(audioProcessorProvider);
-      sessionNotifier.recordBlow(currentAudioState.lastCalculatedStroke);
+    // Listen for new blows - compare full state to ensure we capture stroke data correctly
+    ref.listen<SaximeterState>(audioProcessorProvider, (previous, next) {
+      // Only record a blow when strokeCount actually increases
+      if (previous != null && next.strokeCount > previous.strokeCount) {
+        sessionNotifier.recordBlow(next.lastCalculatedStroke);
+      }
     });
 
     return Scaffold(
@@ -56,7 +58,16 @@ class LogScreen extends ConsumerWidget {
                             "Calibrating... Please keep quiet for 3 seconds.")));
                   },
             tooltip: "Calibrate Noise Level",
-          )
+          ),
+          IconButton(
+            icon: const Icon(Icons.arrow_forward, color: Colors.white,),
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (context) => const BearingCapacityScreen()),
+              );
+            },
+            tooltip: "Bearing Capacity",
+          ),
         ],
       ),
       body: Column(
@@ -97,40 +108,131 @@ class LogScreen extends ConsumerWidget {
             ),
           ),
 
-          // Log List
+          // Log List (Expandable)
           Expanded(
             child: ListView.builder(
               itemCount: sessionState.logs.length,
               itemBuilder: (context, index) {
                 final log = sessionState.logs[index];
+                final hasBlows = log.blows.isNotEmpty;
+                
                 return Container(
-                  padding: const EdgeInsets.symmetric(
-                    vertical: 12,
-                    horizontal: 16,
-                  ),
                   decoration: BoxDecoration(
                     border: Border(
                       bottom: BorderSide(color: Colors.grey[300]!),
                     ),
                     color: index % 2 == 0 ? Colors.white : Colors.grey[50],
                   ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: _buildTableCell(log.depth.toStringAsFixed(2)),
-                      ),
-                      Expanded(
-                        child: _buildTableCell(log.blowCount.toString()),
-                      ),
-                      Expanded(
-                        child: _buildTableCell(
-                          DateFormat('HH:mm').format(log.timestamp),
+                  child: ExpansionTile(
+                    tilePadding: const EdgeInsets.symmetric(horizontal: 16),
+                    childrenPadding: EdgeInsets.zero,
+                    iconColor: Colors.grey[600],
+                    collapsedIconColor: hasBlows ? Colors.blue : Colors.grey[400],
+                    trailing: hasBlows 
+                        ? Icon(Icons.expand_more, size: 20)
+                        : const SizedBox(width: 20),
+                    title: Row(
+                      children: [
+                        Expanded(
+                          child: _buildTableCell(log.depth.toStringAsFixed(2)),
                         ),
-                      ),
-                      Expanded(
-                        child: _buildTableCell(log.stroke.toStringAsFixed(2)),
-                      ),
-                    ],
+                        Expanded(
+                          child: _buildTableCell(log.blowCount.toString()),
+                        ),
+                        Expanded(
+                          child: _buildTableCell(
+                            DateFormat('HH:mm').format(log.timestamp),
+                          ),
+                        ),
+                        Expanded(
+                          child: _buildTableCell(log.stroke.toStringAsFixed(2)),
+                        ),
+                      ],
+                    ),
+                    children: hasBlows
+                        ? [
+                            Container(
+                              color: Colors.grey[100],
+                              padding: const EdgeInsets.symmetric(
+                                  vertical: 8, horizontal: 16),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  // Header for blow details
+                                  Padding(
+                                    padding: const EdgeInsets.only(bottom: 8),
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text("Blow #",
+                                              textAlign: TextAlign.center,
+                                              style: GoogleFonts.inter(
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.bold,
+                                                  color: Colors.grey[700])),
+                                        ),
+                                        Expanded(
+                                          child: Text("Time",
+                                              textAlign: TextAlign.center,
+                                              style: GoogleFonts.inter(
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.bold,
+                                                  color: Colors.grey[700])),
+                                        ),
+                                        Expanded(
+                                          child: Text("Stroke (ft)",
+                                              textAlign: TextAlign.center,
+                                              style: GoogleFonts.inter(
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.bold,
+                                                  color: Colors.grey[700])),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  // Blow details rows
+                                  ...log.blows.asMap().entries.map((entry) {
+                                    final blowIndex = entry.key;
+                                    final blow = entry.value;
+                                    return Padding(
+                                      padding:
+                                          const EdgeInsets.symmetric(vertical: 4),
+                                      child: Row(
+                                        children: [
+                                          Expanded(
+                                            child: Text("${blowIndex + 1}",
+                                                textAlign: TextAlign.center,
+                                                style: GoogleFonts.inter(
+                                                    fontSize: 12,
+                                                    color: Colors.black87)),
+                                          ),
+                                          Expanded(
+                                            child: Text(
+                                                DateFormat('HH:mm:ss')
+                                                    .format(blow.timestamp),
+                                                textAlign: TextAlign.center,
+                                                style: GoogleFonts.inter(
+                                                    fontSize: 12,
+                                                    color: Colors.black87)),
+                                          ),
+                                          Expanded(
+                                            child: Text(
+                                                blow.strokeHeight
+                                                    .toStringAsFixed(2),
+                                                textAlign: TextAlign.center,
+                                                style: GoogleFonts.inter(
+                                                    fontSize: 12,
+                                                    color: Colors.black87)),
+                                          ),
+                                        ],
+                                      ),
+                                    );
+                                  }),
+                                ],
+                              ),
+                            ),
+                          ]
+                        : [],
                   ),
                 );
               },
@@ -185,7 +287,7 @@ class LogScreen extends ConsumerWidget {
             width: double.infinity,
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: Text(
-              "Threshold: ${(audioState.threshold * 100).toStringAsFixed(1)}%",
+              "Threshold: ${(audioState.threshold * 100).toStringAsFixed(1)}% | Last Peak: ${(audioState.latestStrokeHeight * 100).toStringAsFixed(1)}%",
               textAlign: TextAlign.center,
               style: const TextStyle(color: Colors.white70, fontSize: 10),
             ),
@@ -199,6 +301,9 @@ class LogScreen extends ConsumerWidget {
               height: 56,
               child: ElevatedButton(
                 onPressed: () {
+                  // Reset stroke timer so next blow is treated as "First Blow" of this new foot
+                  // preventing invalid calculation from the gap time.
+                  audioNotifier.resetStrokeTimer();
                   sessionNotifier.incrementDepth();
                 },
                 style: ElevatedButton.styleFrom(
@@ -219,16 +324,308 @@ class LogScreen extends ConsumerWidget {
             ),
           ),
 
-          // Audio Toggle
+          // Audio Controls & Sensitivity
           Padding(
-            padding: const EdgeInsets.only(bottom: 24.0),
-            child: FloatingActionButton(
-              mini: true,
-              backgroundColor:
-                  audioState.isRecording ? Colors.red : Colors.green,
-              child: Icon(audioState.isRecording ? Icons.mic_off : Icons.mic),
-              onPressed: () => audioNotifier.toggleRecording(),
+            padding: const EdgeInsets.fromLTRB(24.0, 0, 24.0, 24.0),
+            child: Row(
+              children: [
+                // Audio Toggle
+                FloatingActionButton(
+                  mini: false, // Make it standard size for better touch target
+                  backgroundColor:
+                      audioState.isRecording ? Colors.red : Colors.green,
+                  child:
+                      Icon(audioState.isRecording ? Icons.mic_off : Icons.mic),
+                  onPressed: () => audioNotifier.toggleRecording(),
+                ),
+
+                const SizedBox(width: 24),
+
+                // Sensitivity Controls
+                Expanded(
+                  child: Column(
+                    children: [
+                      // Auto Sensitivity Toggle
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text("Auto-Sensitivity",
+                              style: GoogleFonts.inter(
+                                  fontSize: 12, fontWeight: FontWeight.bold)),
+                          Switch(
+                            value: audioState.isAutoSensitivity,
+                            activeColor: Colors.blue,
+                            onChanged: (val) {
+                              audioNotifier.toggleAutoSensitivity(val);
+                            },
+                          ),
+                        ],
+                      ),
+                      
+                      Opacity(
+                        opacity: audioState.isAutoSensitivity ? 0.5 : 1.0,
+                        child: Column(
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text("Sensitivity",
+                                    style: GoogleFonts.inter(
+                                        fontSize: 12, fontWeight: FontWeight.bold)),
+                                Text(
+                                    "${audioState.customThresholdMultiplier.toStringAsFixed(0)}x RMS",
+                                    style: GoogleFonts.inter(
+                                        fontSize: 12, color: Colors.grey[700])),
+                              ],
+                            ),
+                            Slider(
+                              value: audioState.customThresholdMultiplier,
+                              min: 2.0,
+                              max: 20.0,
+                              divisions: 18, // 1.0 increments
+                              label: audioState.customThresholdMultiplier
+                                  .toStringAsFixed(0),
+                              onChanged: audioState.isAutoSensitivity 
+                                ? null 
+                                : (val) {
+                                    audioNotifier.setThresholdMultiplier(val);
+                                  },
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
+          ),
+
+          // Stop Button (Export/End Session)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24.0, 0, 24.0, 24.0),
+            child: SizedBox(
+              width: double.infinity,
+              height: 56,
+              child: ElevatedButton(
+                onPressed: () {
+                  final sessionState = ref.read(pileSessionProvider);
+                  if (sessionState.isBearingCapacityCalculated) {
+                    _showExportOptions(context, ref);
+                  } else {
+                    _showBearingCapacityPrompt(context, ref);
+                  }
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.red[700],
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+                child: Text(
+                  "Stop",
+                  style: GoogleFonts.inter(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showBearingCapacityPrompt(BuildContext context, WidgetRef ref) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text("Bearing Capacity",
+            style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
+        content: Text("Would you like to calculate bearing capacity?",
+            style: GoogleFonts.inter()),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.pop(context); // Close dialog
+              _showExportOptions(context, ref); // Show export options
+            },
+            child: Text("No",
+                style: GoogleFonts.inter(color: Colors.red[700], fontWeight: FontWeight.bold)),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.pop(context); // Close dialog
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (context) => const BearingCapacityScreen()),
+              );
+            },
+            child: Text("Yes",
+                style: GoogleFonts.inter(
+                    color: Colors.green[700], fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showExportOptions(BuildContext context, WidgetRef ref) {
+    final sessionState = ref.read(pileSessionProvider);
+    final TextEditingController frequencyController = TextEditingController(text: "1");
+
+    if (sessionState.logs.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("No log data to export.")),
+      );
+      return;
+    }
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setModalState) {
+            return Padding(
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.of(context).viewInsets.bottom,
+              ),
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 24),
+                child: SafeArea(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 24),
+                        child: Text(
+                          "Export Pile Stroke Log",
+                          style: GoogleFonts.inter(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: const Color(0xFF424242),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                      
+                      // Frequency Input
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 24),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              flex: 3,
+                              child: Text(
+                                "Line Print Frequency\n(every X blows)",
+                                style: GoogleFonts.inter(fontSize: 14, color: Colors.grey[700]),
+                              ),
+                            ),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              flex: 1,
+                              child: TextField(
+                                controller: frequencyController,
+                                keyboardType: TextInputType.number,
+                                textAlign: TextAlign.center,
+                                decoration: InputDecoration(
+                                  contentPadding: const EdgeInsets.symmetric(vertical: 8),
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      
+                      const SizedBox(height: 24),
+                      ListTile(
+                        leading: const CircleAvatar(
+                          backgroundColor: Color(0xFFE8F5E9),
+                          child: Icon(Icons.table_chart, color: Colors.green),
+                        ),
+                        title: Text("Export as CSV", style: GoogleFonts.inter()),
+                        onTap: () {
+                          ExportService.exportToCSV(sessionState);
+                          ref.read(pileSessionProvider.notifier).clearSession();
+                          Navigator.of(context).popUntil((route) => route.isFirst);
+                        },
+                      ),
+                      ListTile(
+                        leading: const CircleAvatar(
+                          backgroundColor: Color(0xFFFFEBEE),
+                          child: Icon(Icons.picture_as_pdf, color: Colors.red),
+                        ),
+                        title: Text("Export as PDF", style: GoogleFonts.inter()),
+                        onTap: () {
+                          final int freq = int.tryParse(frequencyController.text) ?? 1;
+                          final hammer = ref.read(hammerSelectionProvider).selectedHammer;
+                          ExportService.exportToPDF(
+                            sessionState, 
+                            hammer: hammer,
+                            printFrequency: freq,
+                          );
+                          ref.read(pileSessionProvider.notifier).clearSession();
+                          Navigator.of(context).popUntil((route) => route.isFirst);
+                        },
+                      ),
+                      const Divider(indent: 24, endIndent: 24),
+                      ListTile(
+                        leading: const CircleAvatar(
+                          backgroundColor: Color(0xFFF5F5F5),
+                          child: Icon(Icons.delete_outline, color: Colors.grey),
+                        ),
+                        title: Text("Clear Session Data", style: GoogleFonts.inter()),
+                        onTap: () {
+                          Navigator.pop(context);
+                          _confirmClearSession(context, ref);
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          }
+        );
+      },
+    );
+  }
+
+  void _confirmClearSession(BuildContext context, WidgetRef ref) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text("Clear Session?",
+            style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
+        content: Text(
+            "Are you sure you want to clear all log data? This cannot be undone.",
+            style: GoogleFonts.inter()),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text("Cancel",
+                style: GoogleFonts.inter(color: Colors.grey[600])),
+          ),
+          TextButton(
+            onPressed: () {
+              ref.read(pileSessionProvider.notifier).clearSession();
+              Navigator.of(context).popUntil((route) => route.isFirst);
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text("Session data cleared.")),
+              );
+            },
+            child: Text("Clear",
+                style: GoogleFonts.inter(
+                    color: Colors.red, fontWeight: FontWeight.bold)),
           ),
         ],
       ),

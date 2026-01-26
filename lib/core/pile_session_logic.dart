@@ -2,18 +2,30 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 // --- Data Models ---
 
+class BlowDetail {
+  final double strokeHeight;
+  final DateTime timestamp;
+
+  BlowDetail({
+    required this.strokeHeight,
+    required this.timestamp,
+  });
+}
+
 class PileLogEntry {
   final double
       depth; // Penetration depth or current elevation? User said "Depth (ft)" in log.
   final int blowCount;
   final DateTime timestamp;
   final double stroke; // Calculated stroke for this interval
+  final List<BlowDetail> blows; // Individual blow details
 
   PileLogEntry({
     required this.depth,
     required this.blowCount,
     required this.timestamp,
     required this.stroke,
+    this.blows = const [],
   });
 }
 
@@ -23,6 +35,7 @@ class SessionState {
   final String pileNumber;
   final double groundElevation;
   final double startDepth;
+  final double maxHammerStroke; // Maximum rated stroke of selected hammer
 
   final double currentDepth; // Current penetration depth relative to start
   final List<PileLogEntry> logs;
@@ -31,10 +44,11 @@ class SessionState {
   final int currentIntervalBlowCount;
   final double
       currentIntervalStrokeSum; // To average stroke over the interval? Or just latest?
-  // User said: "Stroke logic 14490/BPM^2".
   // Usually for a log entry (1ft), you'd average the stroke or take the max/min.
   // I will average the stroke for the interval.
   final int strokeSampleCount;
+  final List<BlowDetail> currentIntervalBlows; // Track individual blows
+  final bool isBearingCapacityCalculated; // NEW: Track if calculation was performed
 
   SessionState({
     this.projectName = '',
@@ -42,11 +56,14 @@ class SessionState {
     this.pileNumber = '',
     this.groundElevation = 0.0,
     this.startDepth = 0.0,
+    this.maxHammerStroke = 999.0, // Default to large value if not set
     this.currentDepth = 0.0,
     this.logs = const [],
     this.currentIntervalBlowCount = 0,
     this.currentIntervalStrokeSum = 0.0,
     this.strokeSampleCount = 0,
+    this.currentIntervalBlows = const [],
+    this.isBearingCapacityCalculated = false,
   });
 
   SessionState copyWith({
@@ -55,11 +72,14 @@ class SessionState {
     String? pileNumber,
     double? groundElevation,
     double? startDepth,
+    double? maxHammerStroke,
     double? currentDepth,
     List<PileLogEntry>? logs,
     int? currentIntervalBlowCount,
     double? currentIntervalStrokeSum,
     int? strokeSampleCount,
+    List<BlowDetail>? currentIntervalBlows,
+    bool? isBearingCapacityCalculated,
   }) {
     return SessionState(
       projectName: projectName ?? this.projectName,
@@ -67,6 +87,7 @@ class SessionState {
       pileNumber: pileNumber ?? this.pileNumber,
       groundElevation: groundElevation ?? this.groundElevation,
       startDepth: startDepth ?? this.startDepth,
+      maxHammerStroke: maxHammerStroke ?? this.maxHammerStroke,
       currentDepth: currentDepth ?? this.currentDepth,
       logs: logs ?? this.logs,
       currentIntervalBlowCount:
@@ -74,6 +95,8 @@ class SessionState {
       currentIntervalStrokeSum:
           currentIntervalStrokeSum ?? this.currentIntervalStrokeSum,
       strokeSampleCount: strokeSampleCount ?? this.strokeSampleCount,
+      currentIntervalBlows: currentIntervalBlows ?? this.currentIntervalBlows,
+      isBearingCapacityCalculated: isBearingCapacityCalculated ?? this.isBearingCapacityCalculated,
     );
   }
 }
@@ -89,6 +112,7 @@ class PileSessionNotifier extends StateNotifier<SessionState> {
     required String pileNumber,
     required double groundElevation,
     required double startDepth,
+    required double maxHammerStroke,
   }) {
     state = SessionState(
       projectName: projectName,
@@ -96,6 +120,7 @@ class PileSessionNotifier extends StateNotifier<SessionState> {
       pileNumber: pileNumber,
       groundElevation: groundElevation,
       startDepth: startDepth,
+      maxHammerStroke: maxHammerStroke,
       currentDepth: startDepth,
       logs: [],
     );
@@ -103,10 +128,30 @@ class PileSessionNotifier extends StateNotifier<SessionState> {
 
   // Called when audio processor detects a blow with specific BPM/Stroke
   void recordBlow(double strokeHeight) {
+    final newBlow = BlowDetail(
+      strokeHeight: strokeHeight,
+      timestamp: DateTime.now(),
+    );
+    
+    // Only increment blow count if it has a realistic stroke height (> 0.5 ft)
+    // OR if it is the very first blow of the interval.
+    // This helps filter out the "immediate false triggers" described by the user.
+    final bool shouldIncrementCount = strokeHeight > 0.5 || state.currentIntervalBlowCount == 0;
+
+    // A stroke is valid for averaging if it is between 0.5 ft and the hammer's rated maximum.
+    final bool isValidStroke = strokeHeight > 0.5 && strokeHeight <= state.maxHammerStroke;
+
     state = state.copyWith(
-      currentIntervalBlowCount: state.currentIntervalBlowCount + 1,
-      currentIntervalStrokeSum: state.currentIntervalStrokeSum + strokeHeight,
-      strokeSampleCount: state.strokeSampleCount + 1,
+      currentIntervalBlowCount: shouldIncrementCount 
+          ? state.currentIntervalBlowCount + 1 
+          : state.currentIntervalBlowCount,
+      currentIntervalStrokeSum: isValidStroke 
+          ? state.currentIntervalStrokeSum + strokeHeight 
+          : state.currentIntervalStrokeSum,
+      strokeSampleCount: isValidStroke 
+          ? state.strokeSampleCount + 1 
+          : state.strokeSampleCount,
+      currentIntervalBlows: [...state.currentIntervalBlows, newBlow],
     );
   }
 
@@ -116,27 +161,29 @@ class PileSessionNotifier extends StateNotifier<SessionState> {
         ? state.currentIntervalStrokeSum / state.strokeSampleCount
         : 0.0;
 
-    // Calculate display depth.
-    // User: "start the log at the depth specified... taking groundline... subtracted starting depth"
-    // Wait, usually:
-    // Current Elevation = Ground Elevation - Penetration Depth.
-    // User said: "It should start the log at the depth specified by the user by taking the groundline elevation specified by the user and subtracted the starting depth specified by the user."
-    // This sounds like the "First Column" value is the Elevation.
-    // But the column header says "Depth (ft)".
-    // If I start at Depth 10, Ground 100. Elevation = 90.
-    // Image 2 shows "Depth (ft) [1,234.56]". This looks like an elevation (large number) or a deep pile.
-    // I will log the *Elevation* as the "Depth" column value based on the subtraction instruction.
+    // Calculate next depth: round up to next whole number if current has decimal,
+    // otherwise just add 1.0
+    double newDepth;
+    if (state.currentDepth % 1.0 != 0) {
+      // Has decimal - round up to next whole number
+      newDepth = state.currentDepth.ceilToDouble();
+    } else {
+      // Already whole number - just add 1
+      newDepth = state.currentDepth + 1.0;
+    }
 
-    final currentElevation = state.groundElevation - state.currentDepth;
+    // Filter out invalid blows (zero or above max hammer stroke) for storage and display
+    final validBlows = state.currentIntervalBlows
+        .where((blow) => blow.strokeHeight > 0 && blow.strokeHeight <= state.maxHammerStroke)
+        .toList();
 
     final newLog = PileLogEntry(
-      depth: currentElevation,
+      depth: newDepth, // Use the target depth for the log entry
       blowCount: state.currentIntervalBlowCount,
       timestamp: DateTime.now(),
       stroke: avgStroke,
+      blows: validBlows, // Only store valid stroke blows
     );
-
-    final newDepth = state.currentDepth + 1.0; // Driven 1 ft
 
     state = state.copyWith(
       logs: [newLog, ...state.logs], // Add to front for reverse chrono order
@@ -144,7 +191,19 @@ class PileSessionNotifier extends StateNotifier<SessionState> {
       currentIntervalBlowCount: 0,
       currentIntervalStrokeSum: 0.0,
       strokeSampleCount: 0,
+      currentIntervalBlows: [], // Clear blows for next interval
     );
+  }
+
+  void clearSession() {
+    state = SessionState(
+      projectName: state.projectName,
+      // Others reset to defaults
+    );
+  }
+
+  void setBearingCapacityCalculated(bool calculated) {
+    state = state.copyWith(isBearingCapacityCalculated: calculated);
   }
 }
 

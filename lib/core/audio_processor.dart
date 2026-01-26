@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:math' as dart_math;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mic_stream/mic_stream.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
 
 // --- State Definition ---
 class SaximeterState {
@@ -15,6 +17,10 @@ class SaximeterState {
   final double lastCalculatedStroke; // Calculated Stroke in ft
   final List<double> waveformBuffer; // Recent samples for visualization
 
+  final double baselineRMS; // Stored baseline noise
+  final double customThresholdMultiplier; // User adjustable multiplier
+  final bool isAutoSensitivity; // NEW: Should the app self-adjust?
+
   SaximeterState({
     this.isRecording = false,
     this.isCalibrating = false,
@@ -24,6 +30,9 @@ class SaximeterState {
     this.latestBPM = 0.0,
     this.lastCalculatedStroke = 0.0,
     this.waveformBuffer = const [],
+    this.baselineRMS = 0.0,
+    this.customThresholdMultiplier = 8.0,
+    this.isAutoSensitivity = false,
   });
 
   SaximeterState copyWith({
@@ -35,6 +44,9 @@ class SaximeterState {
     double? latestBPM,
     double? lastCalculatedStroke,
     List<double>? waveformBuffer,
+    double? baselineRMS,
+    double? customThresholdMultiplier,
+    bool? isAutoSensitivity,
   }) {
     return SaximeterState(
       isRecording: isRecording ?? this.isRecording,
@@ -45,10 +57,14 @@ class SaximeterState {
       latestBPM: latestBPM ?? this.latestBPM,
       lastCalculatedStroke: lastCalculatedStroke ?? this.lastCalculatedStroke,
       waveformBuffer: waveformBuffer ?? this.waveformBuffer,
+      baselineRMS: baselineRMS ?? this.baselineRMS,
+      customThresholdMultiplier: customThresholdMultiplier ?? this.customThresholdMultiplier,
+      isAutoSensitivity: isAutoSensitivity ?? this.isAutoSensitivity,
     );
   }
 }
 
+// --- Notifier Provider ---
 // --- Notifier Provider ---
 class AudioProcessor extends StateNotifier<SaximeterState> {
   StreamSubscription<List<int>>? _micSubscription;
@@ -57,20 +73,54 @@ class AudioProcessor extends StateNotifier<SaximeterState> {
   // Audio Processing Parameters
   static const int _sampleRate = 44100;
   static const int _calibrationDurationMs = 3000;
-  // 200ms debounce @ 44.1kHz = 8820 samples
-  static const int _minSamplesBetweenStrokes = 8820;
+  
+  // 400ms max duration for high-frequency impact pulse
+  static const int _maxDurationSamples = 17640; 
+  // 800ms debounce @ 44.1kHz = 35280 samples
+  static const int _debounceSamples = 35280;
 
-  int _samplesSinceLastStroke = 0;
-  int _lastStrokeTimestamp = 0; // MillisecondsSinceEpoch
+  int _lastStrokeSampleIndex = 0; // Sample index of the last valid stroke peak
 
-  // Filter State (Simple Low Pass)
-  double _prevSample = 0.0;
-  // Alpha for Low Pass ~500Hz: alpha = 2*pi*fc/fs ~= 0.07
-  static const double _alpha = 0.07;
+  // Filter State (Band Pass: 1200Hz - 4800Hz for sharpest impact isolation)
+  double _lpPrevOut = 0.0;
+  double _hpPrevOut = 0.0;
+  double _hpPrevIn = 0.0;
+
+  // LPF Alpha (4800Hz): alpha = dt / (RC + dt) ~= 0.4
+  static const double _lowPassAlpha = 0.4;
+  // HPF Alpha (1200Hz): alpha = RC / (RC + dt) ~= 0.84
+  static const double _highPassAlpha = 0.84;
+
+  // Envelope Follower State: Ultra-Fast Attack (for precise timing)
+  static const double _attackAlpha = 0.2;
+  static const double _releaseAlpha = 0.001;
+  double _envelope = 0.0;
 
   // Calibration State
-  final List<double> _calibrationSamples = [];
+  final List<double> _calibrationRMSValues = [];
   Timer? _calibrationTimer;
+
+  // Pulse Tracking State
+  int _totalProcessedSamples = 0;
+  bool _isTrackingPulse = false;
+  int _pulseStartSample = 0;
+  double _pulsePeakAmp = 0.0;
+  int _pulseTimingSample = 0; // Locked impact point
+
+  // Look-Back Rolling Peak (30ms) for Jitter Elimination
+  double _rollingMaxAbsVal = 0.0;
+  int _rollingMaxAbsValSample = 0;
+  static const int _lookBackSamples = 1323; // 30ms @ 44.1kHz
+  static const int _lookForwardSamples = 441; // 10ms @ 44.1kHz
+  
+  double _prevAbsVal = 0.0;
+  int _lookForwardEndSample = 0;
+  double _bestPeakInWindow = 0.0;
+  int _cooldownUntilSample = 0; // For debounce
+
+  // Auto-Sensitivity Tracking
+  final List<double> _recentBlowPeaks = [];
+  static const int _maxBlowHistory = 5;
 
   AudioProcessor() : super(SaximeterState());
 
@@ -88,7 +138,7 @@ class AudioProcessor extends StateNotifier<SaximeterState> {
     }
 
     // Start Calibration Mode
-    _calibrationSamples.clear();
+    _calibrationRMSValues.clear();
     state = state.copyWith(isCalibrating: true);
 
     // Stop after duration
@@ -100,31 +150,54 @@ class AudioProcessor extends StateNotifier<SaximeterState> {
   }
 
   void _finishCalibration() {
-    if (_calibrationSamples.isEmpty) {
+    if (_calibrationRMSValues.isEmpty) {
       state = state.copyWith(isCalibrating: false);
       return; // Failed to collect samples
     }
 
-    // Calculate average noise level
+    // Calculate Average RMS (Baseline Noise)
     double sum = 0.0;
-    for (var s in _calibrationSamples) {
-      sum += s;
+    for (var val in _calibrationRMSValues) {
+      sum += val;
     }
-    final double averageNoise = sum / _calibrationSamples.length;
+    final double averageRMS = sum / _calibrationRMSValues.length;
 
-    // Set Threshold = Average + 20%
-    final double newThreshold = averageNoise * 1.2;
+    // Set Threshold = Multiplier x Average RMS
+    final double multiplier = state.customThresholdMultiplier;
+    final double newThreshold = averageRMS * multiplier;
 
-    // Clamp threshold just in case (e.g., minimum 0.05 to avoid triggering on total silence)
-    final double clampedThreshold = newThreshold < 0.05 ? 0.05 : newThreshold;
+    // Clamp threshold just in case (e.g., minimum 0.10 to avoid triggering on total silence/distant noise)
+    final double clampedThreshold = newThreshold < 0.10 ? 0.10 : newThreshold;
 
     print(
-        "Calibration Complete. Noise Avg: $averageNoise, New Threshold: $clampedThreshold");
+        "Calibration Complete. Noise RMS: $averageRMS, Multiplier: $multiplier, New Threshold: $clampedThreshold");
+
+    _lastStrokeSampleIndex = 0; // Reset stroke timer so next blow is "first"
 
     state = state.copyWith(
       isCalibrating: false,
       threshold: clampedThreshold,
+      baselineRMS: averageRMS,
     );
+  }
+
+  void setThresholdMultiplier(double multiplier) {
+    // Recalculate threshold based on existing baseline
+    final double newThreshold = state.baselineRMS * multiplier;
+    final double clampedThreshold = newThreshold < 0.10 ? 0.10 : newThreshold;
+    
+    state = state.copyWith(
+      customThresholdMultiplier: multiplier,
+      threshold: clampedThreshold,
+    );
+  }
+
+  void toggleAutoSensitivity(bool value) {
+    state = state.copyWith(isAutoSensitivity: value);
+    if (value) {
+      _recentBlowPeaks.clear();
+      // Keep existing multiplier as starting point
+    }
   }
 
   Future<void> _startListening() async {
@@ -135,9 +208,8 @@ class AudioProcessor extends StateNotifier<SaximeterState> {
     }
 
     try {
-      // NOTE: Removed 'await' here.
       _micStream = MicStream.microphone(
-        audioSource: AudioSource.DEFAULT,
+        audioSource: AudioSource.VOICE_RECOGNITION,
         sampleRate: _sampleRate,
         channelConfig: ChannelConfig.CHANNEL_IN_MONO,
         audioFormat: AudioFormat.ENCODING_PCM_16BIT,
@@ -145,8 +217,29 @@ class AudioProcessor extends StateNotifier<SaximeterState> {
 
       _micSubscription = _micStream?.listen(_onData);
       state = state.copyWith(isRecording: true);
-      _lastStrokeTimestamp = 0;
-      _prevSample = 0.0; // Reset filter state
+      
+      // Enable Wakelock to keep screen on while recording
+      WakelockPlus.toggle(enable: true);
+      
+      _lastStrokeSampleIndex = 0;
+      // Reset filter state
+      _lpPrevOut = 0.0;
+      _hpPrevOut = 0.0;
+      _hpPrevIn = 0.0;
+      
+      // Reset Tracking
+      _totalProcessedSamples = 0;
+      _isTrackingPulse = false;
+      _cooldownUntilSample = 0;
+      _pulsePeakAmp = 0.0;
+      _pulseTimingSample = 0;
+      _pulseStartSample = 0;
+      _rollingMaxAbsVal = 0.0;
+      _rollingMaxAbsValSample = 0;
+      _lookForwardEndSample = 0;
+      _bestPeakInWindow = 0.0;
+      _prevAbsVal = 0.0;
+      _envelope = 0.0;
     } catch (e) {
       print("Error starting mic stream: $e");
     }
@@ -156,13 +249,23 @@ class AudioProcessor extends StateNotifier<SaximeterState> {
     _micSubscription?.cancel();
     _micSubscription = null;
     _calibrationTimer?.cancel();
+    
+    // Disable Wakelock when recording stops
+    WakelockPlus.toggle(enable: false);
+    
     state = state.copyWith(isRecording: false, isCalibrating: false);
+  }
+
+  void resetStrokeTimer() {
+    _lastStrokeSampleIndex = 0;
   }
 
   void _onData(List<int> samples) {
     if (samples.isEmpty) return;
 
-    double maxAmp = 0.0;
+    // Temporary vars for RMS calc of this chunk
+    double sumSquares = 0.0;
+    int chunkSampleCount = 0;
 
     for (int i = 0; i < samples.length; i += 2) {
       if (i + 1 >= samples.length) break;
@@ -175,66 +278,208 @@ class AudioProcessor extends StateNotifier<SaximeterState> {
       // Normalize
       final double raw = s16 / 32768.0;
 
-      // Low Pass Filter
+      // Band Pass Filter (1200Hz HPF + 4800Hz LPF)
+      
+      // 1. High Pass (1200Hz)
+      // y[n] = alpha * (y[n-1] + x[n] - x[n-1])
+      final double hpOut = _highPassAlpha * (_hpPrevOut + raw - _hpPrevIn);
+      _hpPrevOut = hpOut;
+      _hpPrevIn = raw;
+
+      // 2. Low Pass (4800Hz) on the HPF output
       // y[n] = y[n-1] + alpha * (x[n] - y[n-1])
-      final double filtered = _prevSample + _alpha * (raw - _prevSample);
-      _prevSample = filtered;
+      final double filtered = _lpPrevOut + _lowPassAlpha * (hpOut - _lpPrevOut);
+      _lpPrevOut = filtered;
+      
+      final double absVal = filtered.abs(); // Rectified amplitude
+      final double rawSlope = absVal - _prevAbsVal;
+      _prevAbsVal = absVal;
 
-      final double absVal = filtered.abs();
+      // Update Smooth Energy Envelope with Fast Attack, Slow Release
+      if (absVal > _envelope) {
+        _envelope = _envelope + _attackAlpha * (absVal - _envelope);
+      } else {
+        _envelope = _envelope + _releaseAlpha * (absVal - _envelope);
+      }
 
-      if (absVal > maxAmp) {
-        maxAmp = absVal;
+      // --- Look-Back Rolling Peak Tracking ---
+      // We always track the highest high-frequency spike in the last 30ms.
+      if (absVal > _rollingMaxAbsVal) {
+        _rollingMaxAbsVal = absVal;
+        _rollingMaxAbsValSample = _totalProcessedSamples;
+      }
+      if (_totalProcessedSamples - _rollingMaxAbsValSample > _lookBackSamples) {
+        _rollingMaxAbsVal = 0.0;
+      }
+
+      // --- Calibration Mode ---
+      if (state.isCalibrating) {
+        sumSquares += (filtered * filtered);
+        chunkSampleCount++;
+        continue; // Skip detection logic
+      }
+
+      // --- Detection Mode ---
+      _totalProcessedSamples++;
+
+      // 1. Debounce / Cooldown Check
+      if (_totalProcessedSamples < _cooldownUntilSample) {
+        continue;
+      }
+
+      // 2. Pulse State Machine
+      if (!_isTrackingPulse) {
+        // [IDLE STATE]
+        // Trigger on SHARP RAW SLOPE or exceeding volume threshold
+        if (rawSlope > (state.threshold * 0.6) || _envelope > state.threshold) {
+          _isTrackingPulse = true;
+          _pulseStartSample = _totalProcessedSamples;
+          _pulsePeakAmp = _envelope;
+          
+          // CENTERING TRIGGER: 
+          // 1. Initial guess: start with the best spike found in the 30ms Look-Back.
+          _pulseTimingSample = (_rollingMaxAbsVal > 0) ? _rollingMaxAbsValSample : _totalProcessedSamples;
+          _bestPeakInWindow = (_rollingMaxAbsVal > 0) ? _rollingMaxAbsVal : absVal;
+          
+          // 2. Look-Forward: Set a window to check the next 10ms for an even higher spike.
+          _lookForwardEndSample = _totalProcessedSamples + _lookForwardSamples;
+          _rollingMaxAbsVal = 0.0; // Reset for next blow
+        }
+     } else {
+        // [TRACKING STATE]
+        
+        // 1. Update overall envelope peak for validation
+        if (_envelope > _pulsePeakAmp) {
+          _pulsePeakAmp = _envelope;
+        }
+
+        // 2. CENTERING: Continue looking forward for the absolute highest spike
+        if (_totalProcessedSamples < _lookForwardEndSample) {
+          if (absVal > _bestPeakInWindow) {
+            _bestPeakInWindow = absVal;
+            _pulseTimingSample = _totalProcessedSamples;
+          }
+        }
+
+        final int durationSamples = _totalProcessedSamples - _pulseStartSample;
+
+        // Pulse termination (Drop or Timeout)
+        if (_envelope < (state.threshold * 0.5) || durationSamples >= _maxDurationSamples) {
+          // Validate and Process
+          if (_pulsePeakAmp > state.threshold) {
+            // SUCCESSFUL DETECTION
+            _processStroke(_pulsePeakAmp, _pulseTimingSample);
+            // Ensure lockout covers at least X ms after the peak, AND at least 100ms after the signal dies down
+            // to prevent immediate re-triggering if the pulse was forced to terminate by timeout.
+            _cooldownUntilSample = dart_math.max(
+              _pulseTimingSample + _debounceSamples,
+              _totalProcessedSamples + 4410 // 100ms safety buffer
+            );
+          } else {
+             // Optional shadow update to keep rhythmic sync if loud but short
+             if (_pulsePeakAmp > state.threshold * 0.8) {
+               _lastStrokeSampleIndex = _pulseTimingSample;
+             }
+          }
+          _isTrackingPulse = false;
+        }
       }
     }
 
-    if (state.isCalibrating) {
-      // Collect peaks for noise floor estimation (using maxAmp of chunks is a rough but effective way for impulse noise floor)
-      // Actually, for noise floor, we might want the average energy, but max peaks of background noise is safe for setting a threshold ABOVE it.
-      _calibrationSamples.add(maxAmp);
-    } else {
-      _processStroke(maxAmp);
+    // After chunk processing (Calibration)
+    if (state.isCalibrating && chunkSampleCount > 0) {
+      final double meanSquare = sumSquares / chunkSampleCount;
+      final double rms = dart_math.sqrt(meanSquare);
+      _calibrationRMSValues.add(rms);
     }
   }
+  
+  void _processStroke(double maxAmplitude, int peakSampleIndex) {
+    // Note: Debounce is already handled by sample counting logic above.
+      
+    // DETECTED STROKE
+    double bpm = 0.0;
+    double stroke = 0.0;
 
-  void _processStroke(double maxAmplitude) {
-    _samplesSinceLastStroke += 1024; // Approximation based on chunk size ??
-    // MicStream chunk size isn't guaranteed const, but usually around 1024-4096 bytes.
-    // Ideally we'd count actual samples, but this is "good enough" for debounce logic if we're consistent.
-    // Better: _samplesSinceLastStroke += samples.length / 2; (passed from _onData)
-    // I'll stick to incrementing by chunks for now but let's be more precise if possible.
-    // I'll assume standard 1024 frames for now to not break existing logic too much,
-    // but the debounce is large (8820) so it's forgiving.
+    if (_lastStrokeSampleIndex != 0) {
+      final int deltaSamples = peakSampleIndex - _lastStrokeSampleIndex;
+      
+      // Calculate time in seconds: samples / sampleRate
+      final double deltaSeconds = deltaSamples / _sampleRate;
+      final double deltaMs = deltaSeconds * 1000.0;
 
-    if (maxAmplitude > state.threshold &&
-        _samplesSinceLastStroke > _minSamplesBetweenStrokes) {
-      // DETECTED STROKE
-      final now = DateTime.now().millisecondsSinceEpoch;
-      double bpm = 0.0;
-      double stroke = 0.0;
+      if (deltaMs > 0) {
+        print("Stroke Detected: deltaT = ${deltaMs.toStringAsFixed(1)}ms");
+        // BPM = 60 / deltaSeconds
+        bpm = 60.0 / deltaSeconds;
+        
+          stroke = calculateStrokeDepth(deltaMs);
 
-      if (_lastStrokeTimestamp != 0) {
-        final deltaMs = now - _lastStrokeTimestamp;
-        if (deltaMs > 0) {
-          // BPM = 60000 / deltaMs
-          bpm = 60000 / deltaMs;
-
-          // Stroke = 14490 / BPM^2
-          if (bpm > 0) {
-            stroke = 14490 / (bpm * bpm);
-          }
+          // Note: Removed the hard 12.5ft rejection to prevent 'reset to zero' issues.
+          // Large values now reflect reality (missing blows) rather than hiding data.
         }
       }
 
-      _lastStrokeTimestamp = now;
+    _lastStrokeSampleIndex = peakSampleIndex;
 
-      state = state.copyWith(
-        strokeCount: state.strokeCount + 1,
-        latestStrokeHeight: maxAmplitude,
-        latestBPM: bpm,
-        lastCalculatedStroke: stroke,
-      );
-      _samplesSinceLastStroke = 0;
+    state = state.copyWith(
+      strokeCount: state.strokeCount + 1,
+      latestStrokeHeight: maxAmplitude,
+      latestBPM: bpm,
+      lastCalculatedStroke: stroke,
+    );
+
+    // Adaptive Auto-Sensitivity Logic
+    if (state.isAutoSensitivity) {
+      _recentBlowPeaks.add(maxAmplitude);
+      if (_recentBlowPeaks.length > _maxBlowHistory) {
+        _recentBlowPeaks.removeAt(0);
+      }
+
+      if (_recentBlowPeaks.length >= 3) {
+        // Calculate average peak of recent blows
+        double sumPeaks = 0;
+        for (var p in _recentBlowPeaks) {
+          sumPeaks += p;
+        }
+        final double avgPeak = sumPeaks / _recentBlowPeaks.length;
+
+        // Set threshold halfway between background noise and impact peak
+        // Multiplier = (AvgPeak / baselineRMS) / 2
+        if (state.baselineRMS > 0) {
+          // Set threshold halfway between background noise and impact peak
+          // Correct math: ((Peak / Noise) + 1.0) / 2.0
+          double peakToNoiseRatio = avgPeak / state.baselineRMS;
+          double targetMultiplier = (peakToNoiseRatio + 1.0) / 2.0;
+
+          // Clamp for safety
+          if (targetMultiplier < 2.0) targetMultiplier = 2.0;
+          if (targetMultiplier > 20.0) targetMultiplier = 20.0;
+
+          // Apply adjustment
+          setThresholdMultiplier(targetMultiplier);
+          print("Auto-Sensitivity: Adjusted multiplier to ${targetMultiplier.toStringAsFixed(1)} based on avg blow peak ${avgPeak.toStringAsFixed(3)}");
+        }
+      }
     }
+  }
+
+  /// Calculates stroke depth in feet based on time between strokes (deltaMs).
+  /// Formula: stroke = 1/2 * g * (T/2)^2 - 0.328
+  /// Where g = 32.174 ft/s^2 and T is period in seconds.
+  static double calculateStrokeDepth(double deltaMs) {
+    if (deltaMs <= 0) return 0.0;
+    
+    const double g = 32.174; // ft/s^2
+    final double tSeconds = deltaMs / 1000.0; // Period T in seconds
+    
+    // stroke = 1/2 * g * (T/2)^2 - 0.328
+    // (T/2) is the time for half the cycle (up or down).
+    final double halfT = tSeconds / 2.0;
+    double stroke = 0.5 * g * (halfT * halfT) - 0.328;
+    
+    // Ensure we don't return negative values for very fast strokes where the offset dominates
+    return stroke > 0 ? stroke : 0.0;
   }
 
   @override
@@ -244,6 +489,7 @@ class AudioProcessor extends StateNotifier<SaximeterState> {
     super.dispose();
   }
 }
+
 
 // --- Provider ---
 final audioProcessorProvider =

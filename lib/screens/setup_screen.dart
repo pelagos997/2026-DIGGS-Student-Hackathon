@@ -3,6 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'log_screen.dart';
 import '../core/pile_session_logic.dart';
+import '../core/export_service.dart';
+import '../core/hammer_logic.dart';
+import '../widgets/hammer_selection_widget.dart';
 
 class SetupScreen extends ConsumerStatefulWidget {
   const SetupScreen({super.key});
@@ -20,6 +23,22 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
   final _startDepthController = TextEditingController();
 
   @override
+  void initState() {
+    super.initState();
+    // Initialize with current session state (e.g. if we return to this screen)
+    final currentState = ref.read(pileSessionProvider);
+    _projectController.text = currentState.projectName;
+    _pileGroupController.text = currentState.pileGroup;
+    _pileNumberController.text = currentState.pileNumber;
+    if (currentState.groundElevation != 0.0) {
+      _groundElevationController.text = currentState.groundElevation.toString();
+    }
+    if (currentState.startDepth != 0.0) {
+      _startDepthController.text = currentState.startDepth.toString();
+    }
+  }
+
+  @override
   void dispose() {
     _projectController.dispose();
     _pileGroupController.dispose();
@@ -31,6 +50,10 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
 
   void _startLog() {
     if (_formKey.currentState!.validate()) {
+      // Get the selected hammer's max stroke
+      final hammerState = ref.read(hammerSelectionProvider);
+      final double maxStroke = hammerState.selectedHammer?.stroke ?? 999.0;
+      
       // Save details to provider
       ref.read(pileSessionProvider.notifier).startSession(
             projectName: _projectController.text,
@@ -38,6 +61,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
             pileNumber: _pileNumberController.text,
             groundElevation: double.parse(_groundElevationController.text),
             startDepth: double.parse(_startDepthController.text),
+            maxHammerStroke: maxStroke,
           );
 
       // Navigate to Log Screen
@@ -49,9 +73,20 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Listen for session resets to clear fields automatically
+    ref.listen(pileSessionProvider, (previous, next) {
+      if (next.pileGroup.isEmpty && _pileGroupController.text.isNotEmpty) {
+        _pileGroupController.clear();
+        _pileNumberController.clear();
+        _groundElevationController.clear();
+        _startDepthController.clear();
+      }
+    });
+
     return Scaffold(
       backgroundColor: const Color(0xFFF5F7FA), // Light grey background
       appBar: AppBar(
+      centerTitle: true,
         title: Text(
           'Pile Stroke Log',
           style: GoogleFonts.inter(
@@ -74,11 +109,13 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
                 controller: _projectController,
                 hint: "[Enter Project Name]",
                 label: "Project Name",
+                textCapitalization: TextCapitalization.words,
               ),
               _buildTextField(
                 controller: _pileGroupController,
                 hint: "[Enter Pile Group]",
                 label: "Pile Group",
+                textCapitalization: TextCapitalization.words,
               ),
               _buildTextField(
                 controller: _pileNumberController,
@@ -99,30 +136,31 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
                 label: "Pile Penetration Depth (ft)",
                 keyboardType: TextInputType.number,
               ),
-              const SizedBox(height: 48),
+              const SizedBox(height: 24),
+              const HammerSelectionWidget(),
+              const SizedBox(height: 24),
 
               // Action Buttons
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: [
-                  _buildActionButton(
-                    icon: Icons.play_arrow,
-                    color: Colors.green,
-                    onPressed: _startLog,
+              SizedBox(
+                width: double.infinity,
+                height: 56,
+                child: ElevatedButton(
+                  onPressed: _startLog,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.green[700],
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
                   ),
-                  _buildActionButton(
-                    icon: Icons.mic,
-                    color: Colors.grey[800]!,
-                    onPressed: () {
-                      // Just a visual placeholder or quick test?
-                    },
+                  child: Text(
+                    "Start",
+                    style: GoogleFonts.inter(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
                   ),
-                  _buildActionButton(
-                    icon: Icons.stop,
-                    color: Colors.red,
-                    onPressed: () {},
-                  ),
-                ],
+                ),
               ),
             ],
           ),
@@ -146,6 +184,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
     required String hint,
     required String label,
     TextInputType keyboardType = TextInputType.text,
+    TextCapitalization textCapitalization = TextCapitalization.none,
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 16.0),
@@ -157,6 +196,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
         child: TextFormField(
           controller: controller,
           keyboardType: keyboardType,
+          textCapitalization: textCapitalization,
           decoration: InputDecoration(
             labelText: label,
             hintText: hint,
@@ -178,29 +218,5 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
     );
   }
 
-  Widget _buildActionButton({
-    required IconData icon,
-    required Color color,
-    required VoidCallback onPressed,
-  }) {
-    return Container(
-      width: 64,
-      height: 64,
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: color.withValues(alpha: 0.4),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: IconButton(
-        icon: Icon(icon, color: Colors.white, size: 32),
-        onPressed: onPressed,
-      ),
-    );
-  }
+
 }
