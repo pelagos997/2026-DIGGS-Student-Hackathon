@@ -135,7 +135,7 @@ class _BearingCapacityScreenState extends ConsumerState<BearingCapacityScreen> {
             const SizedBox(height: 24),
             _buildInputField(
               controller: _strokeController,
-              label: "Observed Stroke, H (ft)",
+              label: "Calculated Stroke, H (ft)",
               hint: "Enter stroke height",
               enabled: selectedHammer != null,
             ),
@@ -148,7 +148,7 @@ class _BearingCapacityScreenState extends ConsumerState<BearingCapacityScreen> {
             const Divider(height: 48),
             _buildInputField(
               controller: _resistanceController,
-              label: "Nominal Pile Resistance, Rn (kips)",
+              label: "Estimated Nominal Pile Resistance, Rn (kips)",
               hint: "Calculated Resistance",
               readOnly: true,
               style: GoogleFonts.inter(

@@ -6,6 +6,7 @@ import '../core/pile_session_logic.dart';
 import '../core/export_service.dart';
 import '../core/hammer_logic.dart';
 import '../widgets/hammer_selection_widget.dart';
+import '../widgets/pile_selection_widget.dart';
 
 class SetupScreen extends ConsumerStatefulWidget {
   const SetupScreen({super.key});
@@ -17,8 +18,12 @@ class SetupScreen extends ConsumerStatefulWidget {
 class _SetupScreenState extends ConsumerState<SetupScreen> {
   final _formKey = GlobalKey<FormState>();
   final _projectController = TextEditingController();
+  final _projectLocationController = TextEditingController();
+  final _contractorNameController = TextEditingController();
+  final _inspectorNameController = TextEditingController();
   final _pileGroupController = TextEditingController();
   final _pileNumberController = TextEditingController();
+  final _pileLengthController = TextEditingController();
   final _groundElevationController = TextEditingController();
   final _startDepthController = TextEditingController();
 
@@ -28,8 +33,12 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
     // Initialize with current session state (e.g. if we return to this screen)
     final currentState = ref.read(pileSessionProvider);
     _projectController.text = currentState.projectName;
+    _projectLocationController.text = '';
+    _contractorNameController.text = '';
+    _inspectorNameController.text = '';
     _pileGroupController.text = currentState.pileGroup;
     _pileNumberController.text = currentState.pileNumber;
+    _pileLengthController.text = '';
     if (currentState.groundElevation != 0.0) {
       _groundElevationController.text = currentState.groundElevation.toString();
     }
@@ -41,8 +50,12 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
   @override
   void dispose() {
     _projectController.dispose();
+    _projectLocationController.dispose();
+    _contractorNameController.dispose();
+    _inspectorNameController.dispose();
     _pileGroupController.dispose();
     _pileNumberController.dispose();
+    _pileLengthController.dispose();
     _groundElevationController.dispose();
     _startDepthController.dispose();
     super.dispose();
@@ -57,8 +70,12 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
       // Save details to provider
       ref.read(pileSessionProvider.notifier).startSession(
             projectName: _projectController.text,
+            projectLocation: _projectLocationController.text,
+            contractorName: _contractorNameController.text,
+            inspectorName: _inspectorNameController.text,
             pileGroup: _pileGroupController.text,
             pileNumber: _pileNumberController.text,
+            pileLength: _pileLengthController.text,
             groundElevation: double.parse(_groundElevationController.text),
             startDepth: double.parse(_startDepthController.text),
             maxHammerStroke: maxStroke,
@@ -76,8 +93,12 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
     // Listen for session resets to clear fields automatically
     ref.listen(pileSessionProvider, (previous, next) {
       if (next.pileGroup.isEmpty && _pileGroupController.text.isNotEmpty) {
+        _projectLocationController.clear();
+        _contractorNameController.clear();
+        _inspectorNameController.clear();
         _pileGroupController.clear();
         _pileNumberController.clear();
+        _pileLengthController.clear();
         _groundElevationController.clear();
         _startDepthController.clear();
       }
@@ -104,7 +125,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _buildSectionHeader("Project"),
+              _buildSectionHeader("Project Details"),
               _buildTextField(
                 controller: _projectController,
                 hint: "[Enter Project Name]",
@@ -112,15 +133,38 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
                 textCapitalization: TextCapitalization.words,
               ),
               _buildTextField(
+                controller: _projectLocationController,
+                hint: "[Enter Project Location]",
+                label: "Project Location",
+                textCapitalization: TextCapitalization.words,
+              ),
+              _buildTextField(
+                controller: _contractorNameController,
+                hint: "[Enter Contractor Name]",
+                label: "Contractor Name",
+                textCapitalization: TextCapitalization.words,
+              ),
+              _buildTextField(
+                controller: _inspectorNameController,
+                hint: "[Enter Inspector Name]",
+                label: "Inspector Name",
+                textCapitalization: TextCapitalization.words,
+              ),
+              _buildTextField(
                 controller: _pileGroupController,
-                hint: "[Enter Pile Group]",
-                label: "Pile Group",
+                hint: "[Enter Substructure Element]",
+                label: "Substructure Element",
                 textCapitalization: TextCapitalization.words,
               ),
               _buildTextField(
                 controller: _pileNumberController,
                 hint: "[Enter Pile Number]",
                 label: "Pile Number",
+              ),
+              _buildTextField(
+                controller: _pileLengthController,
+                hint: "[Enter Pile Length]",
+                label: "Pile Length",
               ),
               const SizedBox(height: 24),
               _buildSectionHeader("Reference Levels"),
@@ -136,6 +180,8 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
                 label: "Pile Penetration Depth (ft)",
                 keyboardType: TextInputType.number,
               ),
+              const SizedBox(height: 24),
+              const PileSelectionWidget(),
               const SizedBox(height: 24),
               const HammerSelectionWidget(),
               const SizedBox(height: 24),

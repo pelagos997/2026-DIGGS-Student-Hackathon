@@ -31,8 +31,12 @@ class PileLogEntry {
 
 class SessionState {
   final String projectName;
+  final String projectLocation;
+  final String contractorName;
+  final String inspectorName;
   final String pileGroup;
   final String pileNumber;
+  final String pileLength;
   final double groundElevation;
   final double startDepth;
   final double maxHammerStroke; // Maximum rated stroke of selected hammer
@@ -52,8 +56,12 @@ class SessionState {
 
   SessionState({
     this.projectName = '',
+    this.projectLocation = '',
+    this.contractorName = '',
+    this.inspectorName = '',
     this.pileGroup = '',
     this.pileNumber = '',
+    this.pileLength = '',
     this.groundElevation = 0.0,
     this.startDepth = 0.0,
     this.maxHammerStroke = 999.0, // Default to large value if not set
@@ -68,8 +76,12 @@ class SessionState {
 
   SessionState copyWith({
     String? projectName,
+    String? projectLocation,
+    String? contractorName,
+    String? inspectorName,
     String? pileGroup,
     String? pileNumber,
+    String? pileLength,
     double? groundElevation,
     double? startDepth,
     double? maxHammerStroke,
@@ -83,8 +95,12 @@ class SessionState {
   }) {
     return SessionState(
       projectName: projectName ?? this.projectName,
+      projectLocation: projectLocation ?? this.projectLocation,
+      contractorName: contractorName ?? this.contractorName,
+      inspectorName: inspectorName ?? this.inspectorName,
       pileGroup: pileGroup ?? this.pileGroup,
       pileNumber: pileNumber ?? this.pileNumber,
+      pileLength: pileLength ?? this.pileLength,
       groundElevation: groundElevation ?? this.groundElevation,
       startDepth: startDepth ?? this.startDepth,
       maxHammerStroke: maxHammerStroke ?? this.maxHammerStroke,
@@ -108,16 +124,24 @@ class PileSessionNotifier extends StateNotifier<SessionState> {
 
   void startSession({
     required String projectName,
+    required String projectLocation,
+    required String contractorName,
+    required String inspectorName,
     required String pileGroup,
     required String pileNumber,
+    required String pileLength,
     required double groundElevation,
     required double startDepth,
     required double maxHammerStroke,
   }) {
     state = SessionState(
       projectName: projectName,
+      projectLocation: projectLocation,
+      contractorName: contractorName,
+      inspectorName: inspectorName,
       pileGroup: pileGroup,
       pileNumber: pileNumber,
+      pileLength: pileLength,
       groundElevation: groundElevation,
       startDepth: startDepth,
       maxHammerStroke: maxHammerStroke,
@@ -204,6 +228,41 @@ class PileSessionNotifier extends StateNotifier<SessionState> {
 
   void setBearingCapacityCalculated(bool calculated) {
     state = state.copyWith(isBearingCapacityCalculated: calculated);
+  }
+
+  void finalizeSession(double finalDepth) {
+     // Calculate stats for pending blows
+    final double avgStroke = state.strokeSampleCount > 0
+        ? state.currentIntervalStrokeSum / state.strokeSampleCount
+        : 0.0;
+        
+    final validBlows = state.currentIntervalBlows
+        .where((blow) => blow.strokeHeight > 0 && blow.strokeHeight <= state.maxHammerStroke)
+        .toList();
+
+    // If we have data, create a log entry
+    List<PileLogEntry> updatedLogs = state.logs;
+    
+    // Only add a log entry if we have blows.
+    if (state.currentIntervalBlowCount > 0) {
+        final newLog = PileLogEntry(
+          depth: finalDepth, 
+          blowCount: state.currentIntervalBlowCount,
+          timestamp: DateTime.now(),
+          stroke: avgStroke,
+          blows: validBlows,
+        );
+        updatedLogs = [newLog, ...state.logs];
+    }
+
+    state = state.copyWith(
+      currentDepth: finalDepth,
+      logs: updatedLogs,
+      currentIntervalBlowCount: 0,
+      currentIntervalStrokeSum: 0.0,
+      strokeSampleCount: 0,
+      currentIntervalBlows: [],
+    );
   }
 }
 

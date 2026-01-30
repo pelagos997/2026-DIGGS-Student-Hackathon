@@ -6,6 +6,7 @@ import '../core/pile_session_logic.dart';
 import '../core/audio_processor.dart';
 import '../core/export_service.dart';
 import '../core/hammer_logic.dart';
+import '../core/pile_logic.dart';
 import 'bearing_capacity_screen.dart';
 
 class LogScreen extends ConsumerWidget {
@@ -413,7 +414,7 @@ class LogScreen extends ConsumerWidget {
                   if (sessionState.isBearingCapacityCalculated) {
                     _showExportOptions(context, ref);
                   } else {
-                    _showBearingCapacityPrompt(context, ref);
+                    _showFinalDepthPrompt(context, ref);
                   }
                 },
                 style: ElevatedButton.styleFrom(
@@ -437,6 +438,60 @@ class LogScreen extends ConsumerWidget {
       ),
     );
   }
+
+  void _showFinalDepthPrompt(BuildContext context, WidgetRef ref) {
+    // Initialize with empty text to force manual entry
+    final TextEditingController depthController = TextEditingController(text: "");
+
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text("Final Penetration Depth",
+            style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text("Enter the final penetration depth (ft):",
+                style: GoogleFonts.inter()),
+            const SizedBox(height: 16),
+            TextField(
+              controller: depthController,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              autofocus: true, // Focus automatically so keyboard pops up
+              decoration: const InputDecoration(
+                suffixText: "ft",
+                hintText: "0.00",
+                border: OutlineInputBorder(),
+                contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text("Cancel",
+                style: GoogleFonts.inter(color: Colors.grey[600])),
+          ),
+          TextButton(
+            onPressed: () {
+              final newDepth = double.tryParse(depthController.text);
+              if (newDepth != null) {
+                ref.read(pileSessionProvider.notifier).finalizeSession(newDepth);
+                Navigator.pop(context);
+                _showBearingCapacityPrompt(context, ref);
+              }
+            },
+            child: Text("Next",
+                style: GoogleFonts.inter(
+                    color: Colors.blue, fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+  }
+
 
   void _showBearingCapacityPrompt(BuildContext context, WidgetRef ref) {
     showDialog(
@@ -549,18 +604,6 @@ class LogScreen extends ConsumerWidget {
                       const SizedBox(height: 24),
                       ListTile(
                         leading: const CircleAvatar(
-                          backgroundColor: Color(0xFFE8F5E9),
-                          child: Icon(Icons.table_chart, color: Colors.green),
-                        ),
-                        title: Text("Export as CSV", style: GoogleFonts.inter()),
-                        onTap: () {
-                          ExportService.exportToCSV(sessionState);
-                          ref.read(pileSessionProvider.notifier).clearSession();
-                          Navigator.of(context).popUntil((route) => route.isFirst);
-                        },
-                      ),
-                      ListTile(
-                        leading: const CircleAvatar(
                           backgroundColor: Color(0xFFFFEBEE),
                           child: Icon(Icons.picture_as_pdf, color: Colors.red),
                         ),
@@ -568,10 +611,13 @@ class LogScreen extends ConsumerWidget {
                         onTap: () {
                           final int freq = int.tryParse(frequencyController.text) ?? 1;
                           final hammer = ref.read(hammerSelectionProvider).selectedHammer;
+                          final pileState = ref.read(pileSelectionProvider);
                           ExportService.exportToPDF(
                             sessionState, 
                             hammer: hammer,
                             printFrequency: freq,
+                            pileState: pileState,
+                            pileLength: sessionState.pileLength,
                           );
                           ref.read(pileSessionProvider.notifier).clearSession();
                           Navigator.of(context).popUntil((route) => route.isFirst);

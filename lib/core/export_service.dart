@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'package:csv/csv.dart';
 import 'package:intl/intl.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
@@ -7,43 +6,16 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:share_plus/share_plus.dart';
 import 'pile_session_logic.dart';
 import 'hammer_model.dart';
+import 'pile_logic.dart';
 
 class ExportService {
-  static Future<void> exportToCSV(SessionState session) async {
-    List<List<dynamic>> rows = [];
-
-    // Header Info
-    rows.add(['Project', session.projectName]);
-    rows.add(['Pile Group', session.pileGroup]);
-    rows.add(['Pile Number', session.pileNumber]);
-    rows.add(['Ground Elevation', session.groundElevation]);
-    rows.add(['Start Depth', session.startDepth]);
-    rows.add([]); // Empty row
-
-    // Table Headers
-    rows.add(['Elevation (ft)', 'Blow Count', 'Time', 'Avg Stroke (ft)']);
-
-    // Data Rows
-    for (var log in session.logs.reversed) {
-      rows.add([
-        log.depth.toStringAsFixed(2),
-        log.blowCount,
-        DateFormat('HH:mm:ss').format(log.timestamp),
-        log.stroke.toStringAsFixed(2),
-      ]);
-    }
-
-    String csvData = const ListToCsvConverter().convert(rows);
-    String fileName = _generateFileName(session, "csv");
-
-    final directory = await getTemporaryDirectory();
-    final file = File('${directory.path}/$fileName');
-    await file.writeAsString(csvData);
-
-    await Share.shareXFiles([XFile(file.path)], text: 'Pile Stroke Log - CSV');
-  }
-
-  static Future<void> exportToPDF(SessionState session, {Hammer? hammer, int printFrequency = 1}) async {
+  static Future<void> exportToPDF(
+    SessionState session, {
+    Hammer? hammer,
+    int printFrequency = 1,
+    PileSelectionState? pileState,
+    String pileLength = '',
+  }) async {
     final pdf = pw.Document();
 
     // Prepare data based on frequency
@@ -52,29 +24,52 @@ class ExportService {
     
     // We want the logs in chronological order for processing
     final chronoLogs = session.logs.reversed.toList();
+    
+    // Track depth progression
+    double currentIntervalStartDepth = session.startDepth;
 
     for (var log in chronoLogs) {
       if (printFrequency == 0) {
-        // Fallback to summary if frequency is 0 (though we should handle this in UI)
+        // Summary Log: Just show the end depth of the interval
         tableData.add([
           log.depth.toStringAsFixed(2),
           log.blowCount.toString(),
           DateFormat('HH:mm:ss').format(log.timestamp),
           log.stroke.toStringAsFixed(2),
         ]);
+        // Update start depth for next iteration
+        currentIntervalStartDepth = log.depth;
       } else {
+        // Detailed Log: Calculate depth per blow
+        // Calculate travel per blow for this interval
+        final double intervalTravel = log.depth - currentIntervalStartDepth;
+        final int blowCountInInterval = log.blows.length;
+        final double travelPerBlow = blowCountInInterval > 0 
+            ? intervalTravel / blowCountInInterval 
+            : 0.0;
+
         for (int i = 0; i < log.blows.length; i++) {
           cumulativeBlowCount++;
+          
           if (cumulativeBlowCount % printFrequency == 0) {
             final blow = log.blows[i];
+            
+            // Calculate depth at this specific blow
+            // currentStart + (per_blow_dist * blow_index_1_based)
+            // Round to nearest hundredth as requested
+            final double rawDepth = currentIntervalStartDepth + (travelPerBlow * (i + 1));
+            final double currentBlowDepth = (rawDepth * 100).round() / 100;
+
             tableData.add([
               cumulativeBlowCount.toString(),
-              log.depth.toStringAsFixed(2),
+              currentBlowDepth.toStringAsFixed(2),
               DateFormat('HH:mm:ss').format(blow.timestamp),
               blow.strokeHeight.toStringAsFixed(2),
             ]);
           }
         }
+        // Update start depth for next iteration
+        currentIntervalStartDepth = log.depth;
       }
     }
 
@@ -102,7 +97,7 @@ class ExportService {
             ),
             pw.SizedBox(height: 10),
             
-            // Project & Hammer Details Section
+            // Project & Pile/Hammer Details Section
             pw.Container(
               padding: const pw.EdgeInsets.all(12),
               decoration: pw.BoxDecoration(
@@ -118,33 +113,68 @@ class ExportService {
                   pw.Row(
                     children: [
                       pw.Expanded(child: pw.Text('Project: ${session.projectName}')),
-                      pw.Expanded(child: pw.Text('Pile Group: ${session.pileGroup}')),
+                      pw.Expanded(child: pw.Text('Location: ${session.projectLocation}')),
                     ],
                   ),
                   pw.Row(
                     children: [
-                      pw.Expanded(child: pw.Text('Pile Number: ${session.pileNumber}')),
-                      pw.Expanded(child: pw.Text('Ground Elevation: ${session.groundElevation} ft')),
+                      pw.Expanded(child: pw.Text('Contractor: ${session.contractorName}')),
+                      pw.Expanded(child: pw.Text('Inspector: ${session.inspectorName}')),
                     ],
                   ),
-                  if (hammer != null) ...[
+                  pw.Row(
+                    children: [
+                      pw.Expanded(child: pw.Text('Substructure Element: ${session.pileGroup}')),
+                      pw.Expanded(child: pw.Text('Pile Number: ${session.pileNumber}')),
+                    ],
+                  ),
+                  pw.Row(
+                    children: [
+                      pw.Expanded(child: pw.Text('Ground Elevation: ${session.groundElevation} ft')),
+                      pw.Expanded(child: pw.Text('')),
+                    ],
+                  ),
+                  if (pileState != null || hammer != null) ...[
                     pw.SizedBox(height: 12),
                     pw.Divider(color: PdfColors.grey400, thickness: 0.5),
                     pw.SizedBox(height: 8),
-                    pw.Text("Hammer Details:", style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 12)),
+                    pw.Text("Pile & Hammer Details:", style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 12)),
                     pw.SizedBox(height: 4),
-                    pw.Row(
-                      children: [
-                        pw.Expanded(child: pw.Text('Hammer: ${hammer.make} ${hammer.model}')),
-                        pw.Expanded(child: pw.Text('Ram Weight: ${hammer.weight} kips')),
-                      ],
-                    ),
-                    pw.Row(
-                      children: [
-                        pw.Expanded(child: pw.Text('Max Stroke: ${hammer.stroke} ft')),
-                        pw.Expanded(child: pw.Text('Power: ${hammer.power} ft-lbs')),
-                      ],
-                    ),
+                    if (pileState != null) ...[
+                      pw.Row(
+                        children: [
+                          pw.Expanded(child: pw.Text('Pile Material: ${pileState.selectedMaterial?.displayName ?? "N/A"}')),
+                          pw.Expanded(child: pw.Text('Pile Type: ${pileState.selectedPileType?.displayName ?? "N/A"}')),
+                        ],
+                      ),
+                      pw.Row(
+                        children: [
+                          pw.Expanded(child: pw.Text('Section Size: ${pileState.selectedSectionSize ?? "N/A"}')),
+                          pw.Expanded(child: pw.Text('Cross-Section Area: ${pileState.selectedSection?.crossSectionArea.toStringAsFixed(2) ?? "N/A"} sq. in.')),
+                        ],
+                      ),
+                      pw.Row(
+                        children: [
+                          pw.Expanded(child: pw.Text('Pile Length: ${pileLength.isNotEmpty ? "$pileLength ft" : "N/A"}')),
+                          pw.Expanded(child: pw.Text('')),
+                        ],
+                      ),
+                    ],
+                    if (hammer != null) ...[
+                      pw.SizedBox(height: 4),
+                      pw.Row(
+                        children: [
+                          pw.Expanded(child: pw.Text('Hammer: ${hammer.make} ${hammer.model}')),
+                          pw.Expanded(child: pw.Text('Ram Weight: ${hammer.weight} kips')),
+                        ],
+                      ),
+                      pw.Row(
+                        children: [
+                          pw.Expanded(child: pw.Text('Max Stroke: ${hammer.stroke} ft')),
+                          pw.Expanded(child: pw.Text('Power: ${hammer.power} ft-lbs')),
+                        ],
+                      ),
+                    ],
                   ],
                 ],
               ),
@@ -194,3 +224,4 @@ class ExportService {
     return "${baseName}_$timestamp.$extension";
   }
 }
+
