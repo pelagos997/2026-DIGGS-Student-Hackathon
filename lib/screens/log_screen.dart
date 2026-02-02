@@ -7,6 +7,7 @@ import '../core/audio_processor.dart';
 import '../core/export_service.dart';
 import '../core/hammer_logic.dart';
 import '../core/pile_logic.dart';
+import '../core/settings_logic.dart';
 import 'bearing_capacity_screen.dart';
 
 class LogScreen extends ConsumerWidget {
@@ -101,10 +102,10 @@ class LogScreen extends ConsumerWidget {
             color: Colors.grey[200],
             child: Row(
               children: [
-                Expanded(child: _buildTableHeader("Depth (ft)")),
+                Expanded(child: _buildTableHeader("Depth (${ref.watch(settingsProvider).unitSystem.unitSuffix})")),
                 Expanded(child: _buildTableHeader("Blow Count")),
                 Expanded(child: _buildTableHeader("Time")),
-                Expanded(child: _buildTableHeader("Stroke (ft)")),
+                Expanded(child: _buildTableHeader("Stroke (${ref.watch(settingsProvider).unitSystem.unitSuffix})")),
               ],
             ),
           ),
@@ -181,7 +182,7 @@ class LogScreen extends ConsumerWidget {
                                                   color: Colors.grey[700])),
                                         ),
                                         Expanded(
-                                          child: Text("Stroke (ft)",
+                                          child: Text("Stroke (${ref.watch(settingsProvider).unitSystem.unitSuffix})",
                                               textAlign: TextAlign.center,
                                               style: GoogleFonts.inter(
                                                   fontSize: 11,
@@ -266,7 +267,7 @@ class LogScreen extends ConsumerWidget {
                   ),
                   const SizedBox(width: 20),
                   Text(
-                    "Last Stroke: ${audioState.lastCalculatedStroke.toStringAsFixed(2)} ft",
+                    "Last Stroke: ${audioState.lastCalculatedStroke.toStringAsFixed(2)} ${ref.watch(settingsProvider).unitSystem.unitSuffix}",
                     style: GoogleFonts.inter(fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(width: 20),
@@ -452,18 +453,18 @@ class LogScreen extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text("Enter the final penetration depth (ft):",
+            Text("Enter the final penetration depth (${ref.read(settingsProvider).unitSystem.unitSuffix}):",
                 style: GoogleFonts.inter()),
             const SizedBox(height: 16),
             TextField(
               controller: depthController,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               autofocus: true, // Focus automatically so keyboard pops up
-              decoration: const InputDecoration(
-                suffixText: "ft",
+              decoration: InputDecoration(
+                suffixText: ref.read(settingsProvider).unitSystem.unitSuffix,
                 hintText: "0.00",
-                border: OutlineInputBorder(),
-                contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                border: const OutlineInputBorder(),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
               ),
             ),
           ],
@@ -612,12 +613,14 @@ class LogScreen extends ConsumerWidget {
                           final int freq = int.tryParse(frequencyController.text) ?? 1;
                           final hammer = ref.read(hammerSelectionProvider).selectedHammer;
                           final pileState = ref.read(pileSelectionProvider);
+                          final unitSystem = ref.read(settingsProvider).unitSystem;
                           ExportService.exportToPDF(
                             sessionState, 
                             hammer: hammer,
                             printFrequency: freq,
                             pileState: pileState,
                             pileLength: sessionState.pileLength,
+                            unitSystem: unitSystem,
                           );
                           ref.read(pileSessionProvider.notifier).clearSession();
                           Navigator.of(context).popUntil((route) => route.isFirst);

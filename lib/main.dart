@@ -1,9 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'screens/setup_screen.dart';
+import 'core/settings_logic.dart';
 
-void main() {
-  runApp(const ProviderScope(child: SaximeterApp()));
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final prefs = await SharedPreferences.getInstance();
+  
+  runApp(
+    ProviderScope(
+      overrides: [
+        settingsProvider.overrideWith((ref) => SettingsNotifier(prefs)),
+      ],
+      child: const SaximeterApp(),
+    ),
+  );
 }
 
 class SaximeterApp extends StatelessWidget {

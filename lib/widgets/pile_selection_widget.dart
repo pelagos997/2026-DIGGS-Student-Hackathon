@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../core/pile_logic.dart';
 import '../core/pile_model.dart';
+import '../core/settings_logic.dart';
 
 class PileSelectionWidget extends ConsumerWidget {
   const PileSelectionWidget({super.key});
@@ -55,10 +56,20 @@ class PileSelectionWidget extends ConsumerWidget {
 
         // Auto-populated Cross-Section Area field (similar to hammer weight/stroke/power)
         if (pileState.selectedSection != null) ...[
-          _buildReadOnlyField(
-            label: "Cross-Section Area (sq. in.)",
-            value: pileState.selectedSection!.crossSectionArea.toStringAsFixed(2),
-          ),
+          Builder(builder: (context) {
+            final unitSystem = ref.watch(settingsProvider).unitSystem;
+            final isMetric = unitSystem == UnitSystem.metric;
+            final double area = pileState.selectedSection!.crossSectionArea;
+            
+            // Convert sq. in to sq. cm if metric (1 sq in = 6.4516 sq cm)
+            final double displayArea = isMetric ? area * 6.4516 : area;
+            final String unitLabel = isMetric ? "sq. cm" : "sq. in.";
+
+            return _buildReadOnlyField(
+              label: "Cross-Section Area ($unitLabel)",
+              value: displayArea.toStringAsFixed(2),
+            );
+          }),
           const SizedBox(height: 16),
         ],
       ],

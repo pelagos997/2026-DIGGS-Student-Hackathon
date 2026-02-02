@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../core/hammer_logic.dart';
+import '../core/settings_logic.dart';
 
 class HammerSelectionWidget extends ConsumerWidget {
   const HammerSelectionWidget({super.key});
@@ -53,14 +54,14 @@ class HammerSelectionWidget extends ConsumerWidget {
             const SizedBox(width: 12),
             Expanded(
               child: _buildReadOnlyField(
-                label: "Stroke (ft)",
+                label: "Stroke (${ref.watch(settingsProvider).unitSystem.unitSuffix})",
                 value: hammerState.selectedHammer?.stroke.toStringAsFixed(3) ?? "-",
               ),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: _buildReadOnlyField(
-                label: "Power (kip-ft)",
+                label: "Power (kip-${ref.watch(settingsProvider).unitSystem.unitSuffix})",
                 value: hammerState.selectedHammer?.power.toStringAsFixed(3) ?? "-",
               ),
             ),

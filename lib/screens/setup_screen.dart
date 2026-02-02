@@ -7,6 +7,7 @@ import '../core/export_service.dart';
 import '../core/hammer_logic.dart';
 import '../widgets/hammer_selection_widget.dart';
 import '../widgets/pile_selection_widget.dart';
+import '../core/settings_logic.dart';
 
 class SetupScreen extends ConsumerStatefulWidget {
   const SetupScreen({super.key});
@@ -117,6 +118,12 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
         ),
         backgroundColor: const Color(0xFF424242), // Dark grey
         elevation: 0,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.settings, color: Colors.white),
+            onPressed: () => _showSettingsDialog(context),
+          ),
+        ],
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24.0),
@@ -164,20 +171,20 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
               _buildTextField(
                 controller: _pileLengthController,
                 hint: "[Enter Pile Length]",
-                label: "Pile Length",
+                label: "Pile Length (${ref.watch(settingsProvider).unitSystem.unitSuffix})",
               ),
               const SizedBox(height: 24),
               _buildSectionHeader("Reference Levels"),
               _buildTextField(
                 controller: _groundElevationController,
                 hint: "[Enter Elevation]",
-                label: "Ground Elevation (ft)",
+                label: "Ground Elevation (${ref.watch(settingsProvider).unitSystem.unitSuffix})",
                 keyboardType: TextInputType.number,
               ),
               _buildTextField(
                 controller: _startDepthController,
                 hint: "[Enter Depth]",
-                label: "Pile Penetration Depth (ft)",
+                label: "Pile Penetration Depth (${ref.watch(settingsProvider).unitSystem.unitSuffix})",
                 keyboardType: TextInputType.number,
               ),
               const SizedBox(height: 24),
@@ -265,4 +272,49 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
   }
 
 
+  void _showSettingsDialog(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (context) => Consumer(
+        builder: (context, ref, child) {
+          final currentUnit = ref.watch(settingsProvider).unitSystem;
+          return AlertDialog(
+            title: Text(
+              'App Settings',
+              style: GoogleFonts.inter(fontWeight: FontWeight.bold),
+            ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Unit System',
+                  style: GoogleFonts.inter(
+                      fontSize: 16, fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 12),
+                ...UnitSystem.values.map((unit) => RadioListTile<UnitSystem>(
+                      title: Text(unit.displayName, style: GoogleFonts.inter()),
+                      value: unit,
+                      groupValue: currentUnit,
+                      activeColor: Colors.blue[800],
+                      onChanged: (val) {
+                        if (val != null) {
+                          ref.read(settingsProvider.notifier).setUnitSystem(val);
+                        }
+                      },
+                    )),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: Text('Close', style: GoogleFonts.inter()),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
 }

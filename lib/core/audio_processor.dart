@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as dart_math;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'settings_logic.dart';
 import 'package:mic_stream/mic_stream.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
@@ -136,7 +137,9 @@ class AudioProcessor extends StateNotifier<SaximeterState> {
   final List<double> _recentBlowPeaks = [];
   static const int _maxBlowHistory = 5;
 
-  AudioProcessor() : super(SaximeterState());
+  final Ref _ref;
+
+  AudioProcessor(this._ref) : super(SaximeterState());
 
   Future<void> toggleRecording() async {
     if (state.isRecording) {
@@ -486,7 +489,8 @@ class AudioProcessor extends StateNotifier<SaximeterState> {
         // BPM = 60 / deltaSeconds
         bpm = 60.0 / deltaSeconds;
         
-          stroke = calculateStrokeDepth(deltaMs);
+          final unitSystem = _ref.read(settingsProvider).unitSystem;
+          stroke = calculateStrokeDepth(deltaMs, unitSystem);
 
           // Note: Removed the hard 12.5ft rejection to prevent 'reset to zero' issues.
           // Large values now reflect reality (missing blows) rather than hiding data.
@@ -537,21 +541,24 @@ class AudioProcessor extends StateNotifier<SaximeterState> {
     }
   }
 
-  /// Calculates stroke depth in feet based on time between strokes (deltaMs).
-  /// Formula: stroke = 1/2 * g * (T/2)^2 - 0.328
-  /// Where g = 32.174 ft/s^2 and T is period in seconds.
-  static double calculateStrokeDepth(double deltaMs) {
+  /// Calculates stroke depth based on time between strokes (deltaMs).
+  /// Formula: stroke = 1/2 * g * (T/2)^2 - offset
+  /// For Imperial: g = 32.174 ft/s^2, offset = 0.328 ft
+  /// For Metric: g = 9.80665 m/s^2, offset = 0.1 m
+  static double calculateStrokeDepth(double deltaMs, UnitSystem unitSystem) {
     if (deltaMs <= 0) return 0.0;
     
-    const double g = 32.174; // ft/s^2
+    final bool isMetric = unitSystem == UnitSystem.metric;
+    final double g = isMetric ? 9.80665 : 32.174;
+    final double offset = isMetric ? 0.1 : 0.328;
+    
     final double tSeconds = deltaMs / 1000.0; // Period T in seconds
     
-    // stroke = 1/2 * g * (T/2)^2 - 0.328
-    // (T/2) is the time for half the cycle (up or down).
+    // stroke = 1/2 * g * (T/2)^2 - offset
     final double halfT = tSeconds / 2.0;
-    double stroke = 0.5 * g * (halfT * halfT) - 0.328;
+    double stroke = 0.5 * g * (halfT * halfT) - offset;
     
-    // Ensure we don't return negative values for very fast strokes where the offset dominates
+    // Ensure we don't return negative values
     return stroke > 0 ? stroke : 0.0;
   }
 
@@ -567,5 +574,5 @@ class AudioProcessor extends StateNotifier<SaximeterState> {
 // --- Provider ---
 final audioProcessorProvider =
     StateNotifierProvider<AudioProcessor, SaximeterState>((ref) {
-  return AudioProcessor();
+  return AudioProcessor(ref);
 });

@@ -7,6 +7,7 @@ import 'package:share_plus/share_plus.dart';
 import 'pile_session_logic.dart';
 import 'hammer_model.dart';
 import 'pile_logic.dart';
+import 'settings_logic.dart';
 
 class ExportService {
   static Future<void> exportToPDF(
@@ -15,7 +16,9 @@ class ExportService {
     int printFrequency = 1,
     PileSelectionState? pileState,
     String pileLength = '',
+    UnitSystem unitSystem = UnitSystem.imperial,
   }) async {
+    final String unitSuffix = unitSystem.unitSuffix;
     final pdf = pw.Document();
 
     // Prepare data based on frequency
@@ -130,7 +133,7 @@ class ExportService {
                   ),
                   pw.Row(
                     children: [
-                      pw.Expanded(child: pw.Text('Ground Elevation: ${session.groundElevation} ft')),
+                      pw.Expanded(child: pw.Text('Ground Elevation: ${session.groundElevation} $unitSuffix')),
                       pw.Expanded(child: pw.Text('')),
                     ],
                   ),
@@ -155,7 +158,7 @@ class ExportService {
                       ),
                       pw.Row(
                         children: [
-                          pw.Expanded(child: pw.Text('Pile Length: ${pileLength.isNotEmpty ? "$pileLength ft" : "N/A"}')),
+                          pw.Expanded(child: pw.Text('Pile Length: ${pileLength.isNotEmpty ? "$pileLength $unitSuffix" : "N/A"}')),
                           pw.Expanded(child: pw.Text('')),
                         ],
                       ),
@@ -170,7 +173,7 @@ class ExportService {
                       ),
                       pw.Row(
                         children: [
-                          pw.Expanded(child: pw.Text('Max Stroke: ${hammer.stroke} ft')),
+                          pw.Expanded(child: pw.Text('Max Stroke: ${hammer.stroke} $unitSuffix')),
                           pw.Expanded(child: pw.Text('Power: ${hammer.power} ft-lbs')),
                         ],
                       ),
@@ -185,8 +188,8 @@ class ExportService {
             pw.SizedBox(height: 10),
             pw.TableHelper.fromTextArray(
               headers: printFrequency == 0 
-                  ? ['Elevation (ft)', 'Blow Count', 'Time', 'Avg Stroke (ft)']
-                  : ['Blow #', 'Depth (ft)', 'Time', 'Stroke (ft)'],
+                  ? ['Elevation ($unitSuffix)', 'Blow Count', 'Time', 'Avg Stroke ($unitSuffix)']
+                  : ['Blow #', 'Depth ($unitSuffix)', 'Time', 'Stroke ($unitSuffix)'],
               data: tableData,
               headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: PdfColors.white),
               headerDecoration: const pw.BoxDecoration(color: PdfColors.blueGrey),
