@@ -43,30 +43,54 @@ class HammerSelectionWidget extends ConsumerWidget {
         const SizedBox(height: 8),
 
         // Auto-populated fields row
-        Row(
-          children: [
-            Expanded(
-              child: _buildReadOnlyField(
-                label: "Weight (kips)",
-                value: hammerState.selectedHammer?.weight.toStringAsFixed(3) ?? "-",
+        Builder(builder: (context) {
+          final unitSystem = ref.watch(settingsProvider).unitSystem;
+          final isMetric = unitSystem == UnitSystem.metric;
+          final hammer = hammerState.selectedHammer;
+
+          String weightVal = "-";
+          String strokeVal = "-";
+          String powerVal = "-";
+
+          String weightLabel = isMetric ? "Weight (kN)" : "Weight (kips)";
+          String strokeLabel = isMetric ? "Stroke (m)" : "Stroke (ft)";
+          String powerLabel = isMetric ? "Power (kNm)" : "Power (kip-ft)";
+
+          if (hammer != null) {
+            final double weight = isMetric ? hammer.weight * 4.4482216153 : hammer.weight;
+            final double stroke = isMetric ? hammer.stroke * 0.3048 : hammer.stroke;
+            final double power = isMetric ? hammer.power * 1.355818 : hammer.power;
+
+            weightVal = weight.toStringAsFixed(3);
+            strokeVal = stroke.toStringAsFixed(3);
+            powerVal = power.toStringAsFixed(3);
+          }
+
+          return Row(
+            children: [
+              Expanded(
+                child: _buildReadOnlyField(
+                  label: weightLabel,
+                  value: weightVal,
+                ),
               ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _buildReadOnlyField(
-                label: "Stroke (${ref.watch(settingsProvider).unitSystem.unitSuffix})",
-                value: hammerState.selectedHammer?.stroke.toStringAsFixed(3) ?? "-",
+              const SizedBox(width: 12),
+              Expanded(
+                child: _buildReadOnlyField(
+                  label: strokeLabel,
+                  value: strokeVal,
+                ),
               ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _buildReadOnlyField(
-                label: "Power (kip-${ref.watch(settingsProvider).unitSystem.unitSuffix})",
-                value: hammerState.selectedHammer?.power.toStringAsFixed(3) ?? "-",
+              const SizedBox(width: 12),
+              Expanded(
+                child: _buildReadOnlyField(
+                  label: powerLabel,
+                  value: powerVal,
+                ),
               ),
-            ),
-          ],
-        ),
+            ],
+          );
+        }),
         const SizedBox(height: 16),
       ],
     );

@@ -85,6 +85,13 @@ class ExportService {
         pageFormat: PdfPageFormat.a4,
         margin: const pw.EdgeInsets.all(32),
         build: (pw.Context context) {
+          final isMetric = unitSystem == UnitSystem.metric;
+          final double hWeight = (hammer?.weight ?? 0.0) * (isMetric ? 4.4482216153 : 1.0);
+          final double hStroke = (hammer?.stroke ?? 0.0) * (isMetric ? 0.3048 : 1.0);
+          final double hPower = (hammer?.power ?? 0.0) * (isMetric ? 1.355818 : 1.0);
+          final String weightUnit = isMetric ? "kN" : "kips";
+          final String powerUnit = isMetric ? "kNm" : "kip-ft";
+
           return [
             pw.Header(
               level: 0,
@@ -141,9 +148,11 @@ class ExportService {
                     pw.SizedBox(height: 12),
                     pw.Divider(color: PdfColors.grey400, thickness: 0.5),
                     pw.SizedBox(height: 8),
-                    pw.Text("Pile & Hammer Details:", style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 12)),
-                    pw.SizedBox(height: 4),
-                    if (pileState != null) ...[
+                    
+                    // Only show Pile Details if NOT metric
+                    if (pileState != null && unitSystem == UnitSystem.imperial) ...[
+                      pw.Text("Pile Details:", style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 12)),
+                      pw.SizedBox(height: 4),
                       pw.Row(
                         children: [
                           pw.Expanded(child: pw.Text('Pile Material: ${pileState.selectedMaterial?.displayName ?? "N/A"}')),
@@ -162,21 +171,33 @@ class ExportService {
                           pw.Expanded(child: pw.Text('')),
                         ],
                       ),
+                      pw.SizedBox(height: 8),
                     ],
+                    
                     if (hammer != null) ...[
+                      pw.Text("Hammer Details:", style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 12)),
                       pw.SizedBox(height: 4),
                       pw.Row(
                         children: [
                           pw.Expanded(child: pw.Text('Hammer: ${hammer.make} ${hammer.model}')),
-                          pw.Expanded(child: pw.Text('Ram Weight: ${hammer.weight} kips')),
+                          pw.Expanded(child: pw.Text('Ram Weight: ${hWeight.toStringAsFixed(3)} $weightUnit')),
                         ],
                       ),
                       pw.Row(
                         children: [
-                          pw.Expanded(child: pw.Text('Max Stroke: ${hammer.stroke} $unitSuffix')),
-                          pw.Expanded(child: pw.Text('Power: ${hammer.power} ft-lbs')),
+                          pw.Expanded(child: pw.Text('Max Stroke: ${hStroke.toStringAsFixed(3)} $unitSuffix')),
+                          pw.Expanded(child: pw.Text('Power: ${hPower.toStringAsFixed(3)} $powerUnit')),
                         ],
                       ),
+                      // If metric, we still show pile length here since it was moved out from pile details
+                      if (unitSystem == UnitSystem.metric) ...[
+                        pw.Row(
+                          children: [
+                            pw.Expanded(child: pw.Text('Pile Length: ${pileLength.isNotEmpty ? "$pileLength $unitSuffix" : "N/A"}')),
+                            pw.Expanded(child: pw.Text('')),
+                          ],
+                        ),
+                      ],
                     ],
                   ],
                 ],

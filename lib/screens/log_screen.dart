@@ -412,9 +412,14 @@ class LogScreen extends ConsumerWidget {
               child: ElevatedButton(
                 onPressed: () {
                   final sessionState = ref.read(pileSessionProvider);
+                  final unitSystem = ref.read(settingsProvider).unitSystem;
+                  
                   if (sessionState.isBearingCapacityCalculated) {
                     _showExportOptions(context, ref);
+                  } else if (unitSystem == UnitSystem.imperial) {
+                    _showFinalDepthPrompt(context, ref);
                   } else {
+                    // Metric: Skip bearing capacity, just final depth then export
                     _showFinalDepthPrompt(context, ref);
                   }
                 },
@@ -481,7 +486,13 @@ class LogScreen extends ConsumerWidget {
               if (newDepth != null) {
                 ref.read(pileSessionProvider.notifier).finalizeSession(newDepth);
                 Navigator.pop(context);
-                _showBearingCapacityPrompt(context, ref);
+                
+                final unitSystem = ref.read(settingsProvider).unitSystem;
+                if (unitSystem == UnitSystem.imperial) {
+                  _showBearingCapacityPrompt(context, ref);
+                } else {
+                  _showExportOptions(context, ref);
+                }
               }
             },
             child: Text("Next",

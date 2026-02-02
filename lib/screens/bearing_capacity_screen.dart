@@ -42,20 +42,14 @@ class _BearingCapacityScreenState extends ConsumerState<BearingCapacityScreen> {
       return;
     }
 
-    final double rawH = double.tryParse(_strokeController.text) ?? 0.0;
+    final double h = double.tryParse(_strokeController.text) ?? 0.0;
     final double n = double.tryParse(_blowsController.text) ?? 0.0;
-
-    final unitSystem = ref.read(settingsProvider).unitSystem;
-    final bool isMetric = unitSystem == UnitSystem.metric;
-    
-    // If metric, convert stroke from m to ft for the formula
-    final double h_ft = isMetric ? rawH * 3.28084 : rawH;
     final double weightInLbs = hammer.weight * 1000; // Database weight is in kips
 
-    if (h_ft > 0 && n > 0) {
+    if (h > 0 && n > 0) {
       // Rn = 1.75 * sqrt(E) * log10(10N) - 100
       // E = Weight (lbs) * H (ft)
-      final double energy = weightInLbs * h_ft;
+      final double energy = weightInLbs * h;
       if (energy > 0) {
         final double rn = 1.75 * math.sqrt(energy) * (math.log(10 * n) / math.ln10) - 100;
         _resistanceController.text = rn.toStringAsFixed(2);
@@ -142,15 +136,13 @@ class _BearingCapacityScreenState extends ConsumerState<BearingCapacityScreen> {
             const SizedBox(height: 24),
             _buildInputField(
               controller: _strokeController,
-              label: "Calculated Stroke, H (${ref.watch(settingsProvider).unitSystem.unitSuffix})",
+              label: "Calculated Stroke, H (ft)",
               hint: "Enter stroke height",
               enabled: selectedHammer != null,
             ),
             _buildInputField(
               controller: _blowsController,
-              label: ref.watch(settingsProvider).unitSystem == UnitSystem.metric 
-                  ? "Blows Per 25mm, N" 
-                  : "Blows Per Inch, N",
+              label: "Blows Per Inch, N",
               hint: "Enter blows/inch",
               enabled: selectedHammer != null,
             ),
