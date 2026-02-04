@@ -187,9 +187,10 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
                 label: "Pile Penetration Depth (${ref.watch(settingsProvider).unitSystem.unitSuffix})",
                 keyboardType: TextInputType.number,
               ),
-              const SizedBox(height: 24),
-              const PileSelectionWidget(),
-              const SizedBox(height: 24),
+              if (ref.watch(settingsProvider).unitSystem == UnitSystem.imperial) ...[
+                const PileSelectionWidget(),
+                const SizedBox(height: 24),
+              ],
               const HammerSelectionWidget(),
               const SizedBox(height: 24),
 

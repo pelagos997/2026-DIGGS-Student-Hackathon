@@ -382,9 +382,9 @@ class LogScreen extends ConsumerWidget {
                             ),
                             Slider(
                               value: audioState.customThresholdMultiplier,
-                              min: 2.0,
-                              max: 20.0,
-                              divisions: 18, // 1.0 increments
+                              min: 4.0,
+                              max: 30.0,
+                              divisions: 26, // 1.0 increments (30 - 4)
                               label: audioState.customThresholdMultiplier
                                   .toStringAsFixed(0),
                               onChanged: audioState.isAutoSensitivity 
@@ -412,8 +412,14 @@ class LogScreen extends ConsumerWidget {
               child: ElevatedButton(
                 onPressed: () {
                   final sessionState = ref.read(pileSessionProvider);
+                  final audioState = ref.read(audioProcessorProvider);
                   final unitSystem = ref.read(settingsProvider).unitSystem;
-                  
+
+                  // Stop recording when entering the finalization flow to avoid accidental triggers
+                  if (audioState.isRecording) {
+                    ref.read(audioProcessorProvider.notifier).toggleRecording();
+                  }
+
                   if (sessionState.isBearingCapacityCalculated) {
                     _showExportOptions(context, ref);
                   } else if (unitSystem == UnitSystem.imperial) {

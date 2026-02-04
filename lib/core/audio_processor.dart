@@ -32,7 +32,7 @@ class SaximeterState {
     this.lastCalculatedStroke = 0.0,
     this.waveformBuffer = const [],
     this.baselineRMS = 0.0,
-    this.customThresholdMultiplier = 8.0,
+    this.customThresholdMultiplier = 12.0,
     this.isAutoSensitivity = false,
   });
 
@@ -183,8 +183,8 @@ class AudioProcessor extends StateNotifier<SaximeterState> {
     final double multiplier = state.customThresholdMultiplier;
     final double newThreshold = averageRMS * multiplier;
 
-    // Clamp threshold just in case (e.g., minimum 0.10 to avoid triggering on total silence/distant noise)
-    final double clampedThreshold = newThreshold < 0.10 ? 0.10 : newThreshold;
+    // Clamp threshold (e.g., between 0.40 and 0.90)
+    final double clampedThreshold = newThreshold.clamp(0.40, 0.90);
 
     print(
         "Calibration Complete. Noise RMS: $averageRMS, Multiplier: $multiplier, New Threshold: $clampedThreshold");
@@ -201,7 +201,7 @@ class AudioProcessor extends StateNotifier<SaximeterState> {
   void setThresholdMultiplier(double multiplier) {
     // Recalculate threshold based on existing baseline
     final double newThreshold = state.baselineRMS * multiplier;
-    final double clampedThreshold = newThreshold < 0.10 ? 0.10 : newThreshold;
+    final double clampedThreshold = newThreshold.clamp(0.40, 0.90);
     
     state = state.copyWith(
       customThresholdMultiplier: multiplier,
@@ -524,14 +524,13 @@ class AudioProcessor extends StateNotifier<SaximeterState> {
         // Set threshold halfway between background noise and impact peak
         // Multiplier = (AvgPeak / baselineRMS) / 2
         if (state.baselineRMS > 0) {
-          // Set threshold halfway between background noise and impact peak
-          // Correct math: ((Peak / Noise) + 1.0) / 2.0
+          // Set threshold at 70% of the peak level
           double peakToNoiseRatio = avgPeak / state.baselineRMS;
-          double targetMultiplier = (peakToNoiseRatio + 1.0) / 2.0;
+          double targetMultiplier = (peakToNoiseRatio * 0.7);
 
           // Clamp for safety
-          if (targetMultiplier < 2.0) targetMultiplier = 2.0;
-          if (targetMultiplier > 20.0) targetMultiplier = 20.0;
+          if (targetMultiplier < 4.0) targetMultiplier = 4.0;
+          if (targetMultiplier > 30.0) targetMultiplier = 30.0;
 
           // Apply adjustment
           setThresholdMultiplier(targetMultiplier);
