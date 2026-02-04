@@ -81,15 +81,19 @@ class LogScreen extends ConsumerWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                _buildInfoItem("Project", sessionState.projectName),
-                _buildInfoItem(
-                  "Pile",
-                  "${sessionState.pileGroup} - ${sessionState.pileNumber}",
+                Expanded(child: _buildInfoItem("Project", sessionState.projectName)),
+                Expanded(
+                  child: _buildInfoItem(
+                    "Pile",
+                    "${sessionState.pileGroup} - ${sessionState.pileNumber}",
+                  ),
                 ),
-                _buildInfoItem(
-                  "Cur. Elev.",
-                  (sessionState.groundElevation - sessionState.currentDepth)
-                      .toStringAsFixed(1),
+                Expanded(
+                  child: _buildInfoItem(
+                    "Cur. Elev.",
+                    (sessionState.groundElevation - sessionState.currentDepth)
+                        .toStringAsFixed(1),
+                  ),
                 ),
               ],
             ),
@@ -248,7 +252,6 @@ class LogScreen extends ConsumerWidget {
                 ? Colors.orange.withAlpha(50)
                 : Colors.black12,
             child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 if (audioState.isCalibrating) ...[
                   const SizedBox(
@@ -256,27 +259,41 @@ class LogScreen extends ConsumerWidget {
                       height: 16,
                       child: CircularProgressIndicator(strokeWidth: 2)),
                   const SizedBox(width: 8),
-                  Text("Calibrating Noise Floor...",
-                      style: GoogleFonts.inter(
-                          fontWeight: FontWeight.bold,
-                          color: Colors.deepOrange)),
+                  Expanded(
+                    child: Text("Calibrating Noise Floor...",
+                        softWrap: true,
+                        style: GoogleFonts.inter(
+                            fontWeight: FontWeight.bold,
+                            color: Colors.deepOrange)),
+                  ),
                 ] else ...[
-                  Text(
-                    "Current Blows: ${sessionState.currentIntervalBlowCount}",
-                    style: GoogleFonts.inter(fontWeight: FontWeight.bold),
+                  Expanded(
+                    flex: 4,
+                    child: Text(
+                      "Blows: ${sessionState.currentIntervalBlowCount}",
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 13),
+                    ),
                   ),
-                  const SizedBox(width: 20),
-                  Text(
-                    "Last Stroke: ${audioState.lastCalculatedStroke.toStringAsFixed(2)} ${ref.watch(settingsProvider).unitSystem.unitSuffix}",
-                    style: GoogleFonts.inter(fontWeight: FontWeight.bold),
+                  Expanded(
+                    flex: 5,
+                    child: Text(
+                      "Stroke: ${audioState.lastCalculatedStroke.toStringAsFixed(2)}${ref.watch(settingsProvider).unitSystem.unitSuffix}",
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 13),
+                    ),
                   ),
-                  const SizedBox(width: 20),
-                  Text(
-                    audioState.isRecording ? "Listening" : "Paused",
-                    style: TextStyle(
-                        color:
-                            audioState.isRecording ? Colors.green : Colors.red,
-                        fontWeight: FontWeight.bold),
+                  Expanded(
+                    flex: 3,
+                    child: Text(
+                      audioState.isRecording ? "Listening" : "Paused",
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                          fontSize: 13,
+                          color:
+                              audioState.isRecording ? Colors.green : Colors.red,
+                          fontWeight: FontWeight.bold),
+                    ),
                   ),
                 ]
               ],
@@ -287,11 +304,14 @@ class LogScreen extends ConsumerWidget {
           Container(
             color: Colors.black87,
             width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: Text(
-              "Threshold: ${(audioState.threshold * 100).toStringAsFixed(1)}% | Last Peak: ${(audioState.latestStrokeHeight * 100).toStringAsFixed(1)}%",
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.white70, fontSize: 10),
+            padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                "Threshold: ${(audioState.threshold * 100).toStringAsFixed(1)}% | Last Peak: ${(audioState.latestStrokeHeight * 100).toStringAsFixed(1)}%",
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white70, fontSize: 10),
+              ),
             ),
           ),
 
@@ -348,13 +368,15 @@ class LogScreen extends ConsumerWidget {
                   child: Column(
                     children: [
                       // Auto Sensitivity Toggle
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text("Auto-Sensitivity",
-                              style: GoogleFonts.inter(
-                                  fontSize: 12, fontWeight: FontWeight.bold)),
-                          Switch(
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Expanded(
+                                child: Text("Auto-Sensitivity",
+                                    style: GoogleFonts.inter(
+                                        fontSize: 12, fontWeight: FontWeight.bold)),
+                              ),
+                              Switch(
                             value: audioState.isAutoSensitivity,
                             activeColor: Colors.blue,
                             onChanged: (val) {
@@ -371,9 +393,11 @@ class LogScreen extends ConsumerWidget {
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Text("Sensitivity",
-                                    style: GoogleFonts.inter(
-                                        fontSize: 12, fontWeight: FontWeight.bold)),
+                                Expanded(
+                                  child: Text("Sensitivity",
+                                      style: GoogleFonts.inter(
+                                          fontSize: 12, fontWeight: FontWeight.bold)),
+                                ),
                                 Text(
                                     "${audioState.customThresholdMultiplier.toStringAsFixed(0)}x RMS",
                                     style: GoogleFonts.inter(
@@ -700,12 +724,17 @@ class LogScreen extends ConsumerWidget {
 
   Widget _buildInfoItem(String label, String value) {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        Text(label, style: GoogleFonts.inter(fontSize: 10, color: Colors.grey)),
+        Text(label, 
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: GoogleFonts.inter(fontSize: 10, color: Colors.grey)),
         Text(
           value,
-          style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.bold),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold),
         ),
       ],
     );
@@ -727,6 +756,8 @@ class LogScreen extends ConsumerWidget {
     return Text(
       text,
       textAlign: TextAlign.center,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
       style: GoogleFonts.inter(fontSize: 14, color: Colors.black87),
     );
   }

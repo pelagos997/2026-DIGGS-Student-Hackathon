@@ -149,16 +149,17 @@ class HammerSelectionWidget extends ConsumerWidget {
 
   Widget _buildReadOnlyField({required String label, required String value}) {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Text(
           label,
-          style: GoogleFonts.inter(fontSize: 12, color: Colors.grey[600]),
+          textAlign: TextAlign.center,
+          style: GoogleFonts.inter(fontSize: 10, color: Colors.grey[600]),
         ),
         const SizedBox(height: 4),
         Container(
           width: double.infinity,
-          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
           decoration: BoxDecoration(
             color: Colors.grey[100],
             borderRadius: BorderRadius.circular(8),
@@ -166,6 +167,7 @@ class HammerSelectionWidget extends ConsumerWidget {
           ),
           child: Text(
             value,
+            textAlign: TextAlign.center,
             style: GoogleFonts.inter(
               fontSize: 14, 
               fontWeight: FontWeight.w500,

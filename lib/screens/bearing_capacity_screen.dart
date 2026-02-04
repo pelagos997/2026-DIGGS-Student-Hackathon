@@ -104,6 +104,7 @@ class _BearingCapacityScreenState extends ConsumerState<BearingCapacityScreen> {
                   children: [
                     Text(
                       "Current Hammer: ${selectedHammer.make} ${selectedHammer.model}",
+                      softWrap: true,
                       style: GoogleFonts.inter(
                         fontWeight: FontWeight.bold,
                         color: Colors.blue[900],
@@ -112,6 +113,7 @@ class _BearingCapacityScreenState extends ConsumerState<BearingCapacityScreen> {
                     const SizedBox(height: 4),
                     Text(
                       "Ram Weight: ${selectedHammer.weight} kips (${(selectedHammer.weight * 1000).toStringAsFixed(0)} lbs)",
+                      softWrap: true,
                       style: GoogleFonts.inter(color: Colors.blue[800]),
                     ),
                   ],
@@ -188,6 +190,7 @@ class _BearingCapacityScreenState extends ConsumerState<BearingCapacityScreen> {
         children: [
           Text(
             label,
+            softWrap: true,
             style: GoogleFonts.inter(
               fontSize: 14,
               fontWeight: FontWeight.w600,
