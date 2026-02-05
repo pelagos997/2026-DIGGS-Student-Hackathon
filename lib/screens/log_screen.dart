@@ -482,6 +482,7 @@ class LogScreen extends ConsumerWidget {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         title: Text("Final Penetration Depth",
             style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
         content: Column(
@@ -539,6 +540,7 @@ class LogScreen extends ConsumerWidget {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         title: Text("Bearing Capacity",
             style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
         content: Text("Would you like to calculate bearing capacity?",
@@ -596,9 +598,10 @@ class LogScreen extends ConsumerWidget {
               child: Container(
                 padding: const EdgeInsets.symmetric(vertical: 24),
                 child: SafeArea(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 24),
                         child: Text(
@@ -683,7 +686,8 @@ class LogScreen extends ConsumerWidget {
                   ),
                 ),
               ),
-            );
+            ),
+          );
           }
         );
       },
@@ -694,6 +698,7 @@ class LogScreen extends ConsumerWidget {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         title: Text("Clear Session?",
             style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
         content: Text(

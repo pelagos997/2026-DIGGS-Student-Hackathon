@@ -280,6 +280,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
         builder: (context, ref, child) {
           final currentUnit = ref.watch(settingsProvider).unitSystem;
           return AlertDialog(
+            scrollable: true,
             title: Text(
               'App Settings',
               style: GoogleFonts.inter(fontWeight: FontWeight.bold),
