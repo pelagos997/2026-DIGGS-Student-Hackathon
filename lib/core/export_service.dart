@@ -46,7 +46,7 @@ class ExportService {
         // Detailed Log: Calculate depth per blow
         // Calculate travel per blow for this interval
         final double intervalTravel = log.depth - currentIntervalStartDepth;
-        final int blowCountInInterval = log.blows.length;
+        final int blowCountInInterval = log.blows.length; 
         final double travelPerBlow = blowCountInInterval > 0 
             ? intervalTravel / blowCountInInterval 
             : 0.0;
@@ -58,8 +58,6 @@ class ExportService {
             final blow = log.blows[i];
             
             // Calculate depth at this specific blow
-            // currentStart + (per_blow_dist * blow_index_1_based)
-            // Round to nearest hundredth as requested
             final double rawDepth = currentIntervalStartDepth + (travelPerBlow * (i + 1));
             final double currentBlowDepth = (rawDepth * 100).round() / 100;
 
@@ -67,7 +65,7 @@ class ExportService {
               cumulativeBlowCount.toString(),
               currentBlowDepth.toStringAsFixed(2),
               DateFormat('HH:mm:ss').format(blow.timestamp),
-              blow.strokeHeight.toStringAsFixed(2),
+              blow.strokeHeight == 0 ? "---" : blow.strokeHeight.toStringAsFixed(2),
             ]);
           }
         }

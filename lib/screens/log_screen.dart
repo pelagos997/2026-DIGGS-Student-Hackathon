@@ -198,7 +198,17 @@ class LogScreen extends ConsumerWidget {
                                     ),
                                   ),
                                   // Blow details rows
-                                  ...log.blows.asMap().entries.map((entry) {
+                                  ...log.blows
+                                      .where((b) =>
+                                          b.strokeHeight > 0 &&
+                                          b.strokeHeight <=
+                                              ref
+                                                  .read(pileSessionProvider)
+                                                  .maxHammerStroke)
+                                      .toList()
+                                      .asMap()
+                                      .entries
+                                      .map((entry) {
                                     final blowIndex = entry.key;
                                     final blow = entry.value;
                                     return Padding(
@@ -324,9 +334,6 @@ class LogScreen extends ConsumerWidget {
               height: 56,
               child: ElevatedButton(
                 onPressed: () {
-                  // Reset stroke timer so next blow is treated as "First Blow" of this new foot
-                  // preventing invalid calculation from the gap time.
-                  audioNotifier.resetStrokeTimer();
                   sessionNotifier.incrementDepth();
                 },
                 style: ElevatedButton.styleFrom(

@@ -175,7 +175,9 @@ class PileSessionNotifier extends StateNotifier<SessionState> {
       strokeSampleCount: isValidStroke 
           ? state.strokeSampleCount + 1 
           : state.strokeSampleCount,
-      currentIntervalBlows: [...state.currentIntervalBlows, newBlow],
+      currentIntervalBlows: shouldIncrementCount
+          ? [...state.currentIntervalBlows, newBlow]
+          : state.currentIntervalBlows,
     );
   }
 
@@ -196,17 +198,12 @@ class PileSessionNotifier extends StateNotifier<SessionState> {
       newDepth = state.currentDepth + 1.0;
     }
 
-    // Filter out invalid blows (zero or above max hammer stroke) for storage and display
-    final validBlows = state.currentIntervalBlows
-        .where((blow) => blow.strokeHeight > 0 && blow.strokeHeight <= state.maxHammerStroke)
-        .toList();
-
     final newLog = PileLogEntry(
       depth: newDepth, // Use the target depth for the log entry
       blowCount: state.currentIntervalBlowCount,
       timestamp: DateTime.now(),
       stroke: avgStroke,
-      blows: validBlows, // Only store valid stroke blows
+      blows: state.currentIntervalBlows, // Store all counted blows for accurate PDF reporting
     );
 
     state = state.copyWith(
@@ -236,10 +233,6 @@ class PileSessionNotifier extends StateNotifier<SessionState> {
         ? state.currentIntervalStrokeSum / state.strokeSampleCount
         : 0.0;
         
-    final validBlows = state.currentIntervalBlows
-        .where((blow) => blow.strokeHeight > 0 && blow.strokeHeight <= state.maxHammerStroke)
-        .toList();
-
     // If we have data, create a log entry
     List<PileLogEntry> updatedLogs = state.logs;
     
@@ -250,7 +243,7 @@ class PileSessionNotifier extends StateNotifier<SessionState> {
           blowCount: state.currentIntervalBlowCount,
           timestamp: DateTime.now(),
           stroke: avgStroke,
-          blows: validBlows,
+          blows: state.currentIntervalBlows,
         );
         updatedLogs = [newLog, ...state.logs];
     }
