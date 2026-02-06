@@ -38,7 +38,7 @@ class ExportService {
           log.depth.toStringAsFixed(2),
           log.blowCount.toString(),
           DateFormat('HH:mm:ss').format(log.timestamp),
-          log.stroke.toStringAsFixed(2),
+          log.stroke == 0 ? "- - -" : log.stroke.toStringAsFixed(2),
         ]);
         // Update start depth for next iteration
         currentIntervalStartDepth = log.depth;
@@ -65,7 +65,7 @@ class ExportService {
               cumulativeBlowCount.toString(),
               currentBlowDepth.toStringAsFixed(2),
               DateFormat('HH:mm:ss').format(blow.timestamp),
-              blow.strokeHeight == 0 ? "---" : blow.strokeHeight.toStringAsFixed(2),
+              (blow.strokeHeight == 0 || blow.strokeHeight > session.maxHammerStroke) ? "- - -" : blow.strokeHeight.toStringAsFixed(2),
             ]);
           }
         }

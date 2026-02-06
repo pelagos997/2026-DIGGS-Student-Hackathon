@@ -101,17 +101,19 @@ class LogScreen extends ConsumerWidget {
           ),
           const Divider(height: 1),
 
-          // Table Headers
           Container(
-            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
             color: Colors.grey[200],
-            child: Row(
-              children: [
-                Expanded(child: _buildTableHeader("Depth (${ref.watch(settingsProvider).unitSystem.unitSuffix})")),
-                Expanded(child: _buildTableHeader("Blow Count")),
-                Expanded(child: _buildTableHeader("Time")),
-                Expanded(child: _buildTableHeader("Stroke (${ref.watch(settingsProvider).unitSystem.unitSuffix})")),
-              ],
+            child: ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+              title: Row(
+                children: [
+                  Expanded(child: _buildTableHeader("Depth (${ref.watch(settingsProvider).unitSystem.unitSuffix})")),
+                  Expanded(child: _buildTableHeader("Blow Count")),
+                  Expanded(child: _buildTableHeader("Time")),
+                  Expanded(child: _buildTableHeader("Stroke (${ref.watch(settingsProvider).unitSystem.unitSuffix})")),
+                ],
+              ),
+              trailing: const SizedBox(width: 20), // Matches the expansion icon width
             ),
           ),
 
@@ -152,7 +154,9 @@ class LogScreen extends ConsumerWidget {
                           ),
                         ),
                         Expanded(
-                          child: _buildTableCell(log.stroke.toStringAsFixed(2)),
+                          child: _buildTableCell(
+                            log.stroke == 0 ? "- - -" : log.stroke.toStringAsFixed(2),
+                          ),
                         ),
                       ],
                     ),
@@ -199,12 +203,7 @@ class LogScreen extends ConsumerWidget {
                                   ),
                                   // Blow details rows
                                   ...log.blows
-                                      .where((b) =>
-                                          b.strokeHeight > 0 &&
-                                          b.strokeHeight <=
-                                              ref
-                                                  .read(pileSessionProvider)
-                                                  .maxHammerStroke)
+                                      .where((b) => b.strokeHeight > 0)
                                       .toList()
                                       .asMap()
                                       .entries
@@ -234,8 +233,9 @@ class LogScreen extends ConsumerWidget {
                                           ),
                                           Expanded(
                                             child: Text(
-                                                blow.strokeHeight
-                                                    .toStringAsFixed(2),
+                                                blow.strokeHeight > ref.read(pileSessionProvider).maxHammerStroke
+                                                    ? "- - -"
+                                                    : blow.strokeHeight.toStringAsFixed(2),
                                                 textAlign: TextAlign.center,
                                                 style: GoogleFonts.inter(
                                                     fontSize: 12,
