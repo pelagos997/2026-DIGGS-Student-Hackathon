@@ -28,7 +28,7 @@ enum PileType {
 /// Represents a pile section with its dimensions and cross-section area
 class PileSection {
   final String sectionSize; // e.g., "HP14x117" or "12" (inches)
-  final double crossSectionArea; // in square inches
+  final double crossSectionArea; // in square units (sq. in. for Imperial, sq. cm. for Metric)
   final PileType pileType;
 
   PileSection({
@@ -54,5 +54,5 @@ class PileSection {
   }
 
   @override
-  String toString() => 'PileSection($sectionSize, ${crossSectionArea}sq.in)';
+  String toString() => 'PileSection($sectionSize, $crossSectionArea units)';
 }

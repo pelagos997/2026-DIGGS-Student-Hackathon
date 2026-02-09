@@ -147,8 +147,8 @@ class ExportService {
                     pw.Divider(color: PdfColors.grey400, thickness: 0.5),
                     pw.SizedBox(height: 8),
                     
-                    // Only show Pile Details if NOT metric
-                    if (pileState != null && unitSystem == UnitSystem.imperial) ...[
+                    // Show Pile Details for both unit systems
+                    if (pileState != null) ...[
                       pw.Text("Pile Details:", style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 12)),
                       pw.SizedBox(height: 4),
                       pw.Row(
@@ -160,7 +160,7 @@ class ExportService {
                       pw.Row(
                         children: [
                           pw.Expanded(child: pw.Text('Section Size: ${pileState.selectedSectionSize ?? "N/A"}')),
-                          pw.Expanded(child: pw.Text('Cross-Section Area: ${pileState.selectedSection?.crossSectionArea.toStringAsFixed(2) ?? "N/A"} sq. in.')),
+                          pw.Expanded(child: pw.Text('Cross-Section Area: ${pileState.selectedSection?.crossSectionArea.toStringAsFixed(2) ?? "N/A"} ${isMetric ? "sq. cm" : "sq. in."}')),
                         ],
                       ),
                       pw.Row(
@@ -187,15 +187,6 @@ class ExportService {
                           pw.Expanded(child: pw.Text('Power: ${hPower.toStringAsFixed(3)} $powerUnit')),
                         ],
                       ),
-                      // If metric, we still show pile length here since it was moved out from pile details
-                      if (unitSystem == UnitSystem.metric) ...[
-                        pw.Row(
-                          children: [
-                            pw.Expanded(child: pw.Text('Pile Length: ${pileLength.isNotEmpty ? "$pileLength $unitSuffix" : "N/A"}')),
-                            pw.Expanded(child: pw.Text('')),
-                          ],
-                        ),
-                      ],
                     ],
                   ],
                 ],

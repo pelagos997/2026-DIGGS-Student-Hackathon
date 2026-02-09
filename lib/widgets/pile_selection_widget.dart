@@ -22,7 +22,7 @@ class PileSelectionWidget extends ConsumerWidget {
         _buildDropdown<PileMaterial>(
           label: "Pile Material",
           value: pileState.selectedMaterial,
-          items: PileMaterial.values,
+          items: pileState.availableMaterials,
           itemLabel: (m) => m.displayName,
           onChanged: notifier.selectMaterial,
           hint: "Select Material",
@@ -54,20 +54,19 @@ class PileSelectionWidget extends ConsumerWidget {
 
         const SizedBox(height: 8),
 
-        // Auto-populated Cross-Section Area field (similar to hammer weight/stroke/power)
+        // Auto-populated Cross-Section Area field
         if (pileState.selectedSection != null) ...[
           Builder(builder: (context) {
             final unitSystem = ref.watch(settingsProvider).unitSystem;
             final isMetric = unitSystem == UnitSystem.metric;
             final double area = pileState.selectedSection!.crossSectionArea;
             
-            // Convert sq. in to sq. cm if metric (1 sq in = 6.4516 sq cm)
-            final double displayArea = isMetric ? area * 6.4516 : area;
+            // Value is used directly from CSV (Imperial CSV has sq. in, Metric CSV has sq. cm)
             final String unitLabel = isMetric ? "sq. cm" : "sq. in.";
 
             return _buildReadOnlyField(
               label: "Cross-Section Area ($unitLabel)",
-              value: displayArea.toStringAsFixed(2),
+              value: area.toStringAsFixed(2),
             );
           }),
           const SizedBox(height: 16),
