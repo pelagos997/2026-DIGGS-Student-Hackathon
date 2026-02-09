@@ -38,3 +38,5 @@ flutter:
     - assets/square_pile_sections.csv
     - assets/octagonal_pile_sections.csv
     - assets/circular_pile_sections.csv
+    - assets/h_pile_sections_en_10365.csv
+    - assets/pipe_pile_section_en_10219.csv
