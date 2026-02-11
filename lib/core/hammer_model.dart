@@ -16,8 +16,8 @@ class Hammer {
   factory Hammer.fromCsvList(List<dynamic> row) {
     // Assuming CSV order: Manufacturer,Model,Weight,Stroke,Power
     return Hammer(
-      make: row[0].toString(),
-      model: row[1].toString(),
+      make: row[0].toString().trim(),
+      model: row[1].toString().trim(),
       weight: _parseDouble(row[2]),
       stroke: _parseDouble(row[3]),
       power: _parseDouble(row[4]),

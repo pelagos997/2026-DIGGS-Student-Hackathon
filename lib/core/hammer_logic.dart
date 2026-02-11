@@ -25,7 +25,11 @@ class HammerRepository {
       for (int i = startIndex; i < csvData.length; i++) {
         final row = csvData[i];
         if (row.length >= 5) {
-          _hammers.add(Hammer.fromCsvList(row));
+          final make = row[0]?.toString().trim() ?? '';
+          final model = row[1]?.toString().trim() ?? '';
+          if (make.isNotEmpty && model.isNotEmpty) {
+            _hammers.add(Hammer.fromCsvList(row));
+          }
         }
       }
     } catch (e) {
@@ -34,7 +38,7 @@ class HammerRepository {
   }
 
   List<String> getManufacturers() {
-    return _hammers.map((h) => h.make).toSet().toList()..sort();
+    return _hammers.map((h) => h.make).toSet().toList();
   }
 
   List<String> getModels(String make) {
@@ -42,8 +46,7 @@ class HammerRepository {
         .where((h) => h.make == make)
         .map((h) => h.model)
         .toSet()
-        .toList()
-      ..sort();
+        .toList();
   }
 
   Hammer? getHammer(String make, String model) {
