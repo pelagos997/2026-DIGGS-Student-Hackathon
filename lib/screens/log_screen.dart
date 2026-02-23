@@ -657,16 +657,55 @@ class LogScreen extends ConsumerWidget {
                       const SizedBox(height: 24),
                       ListTile(
                         leading: const CircleAvatar(
-                          backgroundColor: Color(0xFFFFEBEE),
-                          child: Icon(Icons.picture_as_pdf, color: Colors.red),
+                          backgroundColor: Color(0xFFE8F5E9),
+                          child: Icon(Icons.save_alt, color: Colors.green),
                         ),
-                        title: Text("Export as PDF", style: GoogleFonts.inter()),
+                        title: Text("Save to Phone", style: GoogleFonts.inter()),
+                        subtitle: Text("Saves PDF to Downloads folder",
+                            style: GoogleFonts.inter(fontSize: 12, color: Colors.grey[600])),
+                        onTap: () async {
+                          final int freq = int.tryParse(frequencyController.text) ?? 1;
+                          final hammer = ref.read(hammerSelectionProvider).selectedHammer;
+                          final pileState = ref.read(pileSelectionProvider);
+                          final unitSystem = ref.read(settingsProvider).unitSystem;
+
+                          final exportResult = await ExportService.saveToDevice(
+                            sessionState,
+                            hammer: hammer,
+                            printFrequency: freq,
+                            pileState: pileState,
+                            pileLength: sessionState.pileLength,
+                            unitSystem: unitSystem,
+                          );
+
+                          ref.read(pileSessionProvider.notifier).clearSession();
+                          if (context.mounted) {
+                            Navigator.of(context).popUntil((route) => route.isFirst);
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(exportResult.message),
+                                backgroundColor: exportResult.success ? Colors.green[700] : Colors.red[700],
+                                duration: const Duration(seconds: 4),
+                              ),
+                            );
+                          }
+                        },
+                      ),
+                      const Divider(indent: 24, endIndent: 24),
+                      ListTile(
+                        leading: const CircleAvatar(
+                          backgroundColor: Color(0xFFFFEBEE),
+                          child: Icon(Icons.share, color: Colors.red),
+                        ),
+                        title: Text("Share PDF", style: GoogleFonts.inter()),
+                        subtitle: Text("Send via email, messaging, etc.",
+                            style: GoogleFonts.inter(fontSize: 12, color: Colors.grey[600])),
                         onTap: () {
                           final int freq = int.tryParse(frequencyController.text) ?? 1;
                           final hammer = ref.read(hammerSelectionProvider).selectedHammer;
                           final pileState = ref.read(pileSelectionProvider);
                           final unitSystem = ref.read(settingsProvider).unitSystem;
-                          ExportService.exportToPDF(
+                          ExportService.sharePDF(
                             sessionState, 
                             hammer: hammer,
                             printFrequency: freq,

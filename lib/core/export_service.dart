@@ -9,8 +9,18 @@ import 'hammer_model.dart';
 import 'pile_logic.dart';
 import 'settings_logic.dart';
 
+/// Result of a PDF export operation.
+class ExportResult {
+  final bool success;
+  final String message;
+  final String? filePath;
+
+  ExportResult({required this.success, required this.message, this.filePath});
+}
+
 class ExportService {
-  static Future<void> exportToPDF(
+  /// Generates the PDF bytes and filename without saving or sharing.
+  static Future<({List<int> bytes, String fileName})> _buildPDF(
     SessionState session, {
     Hammer? hammer,
     int printFrequency = 1,
@@ -215,11 +225,121 @@ class ExportService {
     );
 
     final String fileName = _generateFileName(session, "pdf");
-    final directory = await getTemporaryDirectory();
-    final file = File('${directory.path}/$fileName');
-    await file.writeAsBytes(await pdf.save());
+    final bytes = await pdf.save();
+    return (bytes: bytes, fileName: fileName);
+  }
 
-    await Share.shareXFiles([XFile(file.path)], text: 'Pile Stroke Log - PDF');
+  /// Save the PDF directly to the device's Downloads folder.
+  /// Returns an [ExportResult] with success/failure info and the saved path.
+  static Future<ExportResult> saveToDevice(
+    SessionState session, {
+    Hammer? hammer,
+    int printFrequency = 1,
+    PileSelectionState? pileState,
+    String pileLength = '',
+    UnitSystem unitSystem = UnitSystem.imperial,
+  }) async {
+    try {
+      final result = await _buildPDF(
+        session,
+        hammer: hammer,
+        printFrequency: printFrequency,
+        pileState: pileState,
+        pileLength: pileLength,
+        unitSystem: unitSystem,
+      );
+
+      // Determine the Downloads directory path.
+      // On Android, /storage/emulated/0/Download is the standard public Downloads folder.
+      // On iOS, we fall back to the app's documents directory.
+      String savePath;
+      if (Platform.isAndroid) {
+        final downloadsDir = Directory('/storage/emulated/0/Download');
+        if (await downloadsDir.exists()) {
+          savePath = downloadsDir.path;
+        } else {
+          // Fallback to external storage directory
+          final extDir = await getExternalStorageDirectory();
+          savePath = extDir?.path ?? (await getApplicationDocumentsDirectory()).path;
+        }
+      } else {
+        final docsDir = await getApplicationDocumentsDirectory();
+        savePath = docsDir.path;
+      }
+
+      // If a file with the same name already exists, add a counter suffix
+      String fileName = result.fileName;
+      String fullPath = '$savePath/$fileName';
+      int counter = 1;
+      while (await File(fullPath).exists()) {
+        final nameWithoutExt = result.fileName.replaceAll('.pdf', '');
+        fileName = '${nameWithoutExt}_($counter).pdf';
+        fullPath = '$savePath/$fileName';
+        counter++;
+      }
+
+      final file = File(fullPath);
+      await file.writeAsBytes(result.bytes);
+
+      return ExportResult(
+        success: true,
+        message: 'Saved to Downloads as $fileName',
+        filePath: fullPath,
+      );
+    } catch (e) {
+      return ExportResult(
+        success: false,
+        message: 'Failed to save: $e',
+      );
+    }
+  }
+
+  /// Share the PDF via the system share sheet, with the proper filename preserved.
+  static Future<void> sharePDF(
+    SessionState session, {
+    Hammer? hammer,
+    int printFrequency = 1,
+    PileSelectionState? pileState,
+    String pileLength = '',
+    UnitSystem unitSystem = UnitSystem.imperial,
+  }) async {
+    final result = await _buildPDF(
+      session,
+      hammer: hammer,
+      printFrequency: printFrequency,
+      pileState: pileState,
+      pileLength: pileLength,
+      unitSystem: unitSystem,
+    );
+
+    final directory = await getTemporaryDirectory();
+    final file = File('${directory.path}/${result.fileName}');
+    await file.writeAsBytes(result.bytes);
+
+    await Share.shareXFiles(
+      [XFile(file.path)],
+      text: 'Pile Stroke Log - PDF',
+      fileNameOverrides: [result.fileName],
+    );
+  }
+
+  /// Legacy method for backward compatibility — now delegates to sharePDF.
+  static Future<void> exportToPDF(
+    SessionState session, {
+    Hammer? hammer,
+    int printFrequency = 1,
+    PileSelectionState? pileState,
+    String pileLength = '',
+    UnitSystem unitSystem = UnitSystem.imperial,
+  }) async {
+    await sharePDF(
+      session,
+      hammer: hammer,
+      printFrequency: printFrequency,
+      pileState: pileState,
+      pileLength: pileLength,
+      unitSystem: unitSystem,
+    );
   }
 
   static String _generateFileName(SessionState session, String extension) {
@@ -237,4 +357,5 @@ class ExportService {
     return "${baseName}_$timestamp.$extension";
   }
 }
+
 
