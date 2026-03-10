@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math' as dart_math;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'settings_logic.dart';
@@ -59,7 +60,8 @@ class SaximeterState {
       lastCalculatedStroke: lastCalculatedStroke ?? this.lastCalculatedStroke,
       waveformBuffer: waveformBuffer ?? this.waveformBuffer,
       baselineRMS: baselineRMS ?? this.baselineRMS,
-      customThresholdMultiplier: customThresholdMultiplier ?? this.customThresholdMultiplier,
+      customThresholdMultiplier:
+          customThresholdMultiplier ?? this.customThresholdMultiplier,
       isAutoSensitivity: isAutoSensitivity ?? this.isAutoSensitivity,
     );
   }
@@ -73,9 +75,9 @@ class AudioProcessor extends StateNotifier<SaximeterState> {
   // Audio Processing Parameters
   static const int _sampleRate = 44100;
   static const int _calibrationDurationMs = 3000;
-  
+
   // 400ms max duration for high-frequency impact pulse
-  static const int _maxDurationSamples = 17640; 
+  static const int _maxDurationSamples = 17640;
   // 800ms debounce @ 44.1kHz = 35280 samples
   static const int _debounceSamples = 35280;
 
@@ -86,14 +88,70 @@ class AudioProcessor extends StateNotifier<SaximeterState> {
   int _firIndex = 0;
 
   static const List<double> _firCoefficients = [
-    0.0, -5.071613e-05, -0.0001963615, -0.0003976574, -0.0005839158, -0.0006727263, -0.0005978698, -0.0003392776,
-    5.251454e-05, 0.0004447906, 0.0006295021, 0.000350827, -0.0006484166, -0.002567637, -0.005486318, -0.009310641,
-    -0.0137407, -0.01826799, -0.02220859, -0.0247718, -0.02515789, -0.02267284, -0.01684394, -0.007518266,
-    0.00507258, 0.0202945, 0.03714616, 0.05434631, 0.07046433, 0.08407789, 0.09393731, 0.09911423,
-    0.09911423, 0.09393731, 0.08407789, 0.07046433, 0.05434631, 0.03714616, 0.0202945, 0.00507258,
-    -0.007518266, -0.01684394, -0.02267284, -0.02515789, -0.0247718, -0.02220859, -0.01826799, -0.0137407,
-    -0.009310641, -0.005486318, -0.002567637, -0.0006484166, 0.000350827, 0.0006295021, 0.0004447906, 5.251454e-05,
-    -0.0003392776, -0.0005978698, -0.0006727263, -0.0005839158, -0.0003976574, -0.0001963615, -5.071613e-05, 0.0
+    0.0,
+    -5.071613e-05,
+    -0.0001963615,
+    -0.0003976574,
+    -0.0005839158,
+    -0.0006727263,
+    -0.0005978698,
+    -0.0003392776,
+    5.251454e-05,
+    0.0004447906,
+    0.0006295021,
+    0.000350827,
+    -0.0006484166,
+    -0.002567637,
+    -0.005486318,
+    -0.009310641,
+    -0.0137407,
+    -0.01826799,
+    -0.02220859,
+    -0.0247718,
+    -0.02515789,
+    -0.02267284,
+    -0.01684394,
+    -0.007518266,
+    0.00507258,
+    0.0202945,
+    0.03714616,
+    0.05434631,
+    0.07046433,
+    0.08407789,
+    0.09393731,
+    0.09911423,
+    0.09911423,
+    0.09393731,
+    0.08407789,
+    0.07046433,
+    0.05434631,
+    0.03714616,
+    0.0202945,
+    0.00507258,
+    -0.007518266,
+    -0.01684394,
+    -0.02267284,
+    -0.02515789,
+    -0.0247718,
+    -0.02220859,
+    -0.01826799,
+    -0.0137407,
+    -0.009310641,
+    -0.005486318,
+    -0.002567637,
+    -0.0006484166,
+    0.000350827,
+    0.0006295021,
+    0.0004447906,
+    5.251454e-05,
+    -0.0003392776,
+    -0.0005978698,
+    -0.0006727263,
+    -0.0005839158,
+    -0.0003976574,
+    -0.0001963615,
+    -5.071613e-05,
+    0.0
   ];
 
   // Envelope Follower State: Ultra-Fast Attack (for precise timing)
@@ -127,7 +185,7 @@ class AudioProcessor extends StateNotifier<SaximeterState> {
   int _rollingMaxAbsValSample = 0;
   static const int _lookBackSamples = 1323; // 30ms @ 44.1kHz
   static const int _lookForwardSamples = 441; // 10ms @ 44.1kHz
-  
+
   double _prevAbsVal = 0.0;
   int _lookForwardEndSample = 0;
   double _bestPeakInWindow = 0.0;
@@ -202,7 +260,7 @@ class AudioProcessor extends StateNotifier<SaximeterState> {
     // Recalculate threshold based on existing baseline
     final double newThreshold = state.baselineRMS * multiplier;
     final double clampedThreshold = newThreshold.clamp(0.40, 0.90);
-    
+
     state = state.copyWith(
       customThresholdMultiplier: multiplier,
       threshold: clampedThreshold,
@@ -222,11 +280,14 @@ class AudioProcessor extends StateNotifier<SaximeterState> {
     if (status != PermissionStatus.granted) {
       print("Microphone permission denied");
       return;
-      }
+    }
 
     try {
+      final audioSource =
+          Platform.isIOS ? AudioSource.DEFAULT : AudioSource.UNPROCESSED;
+
       _micStream = MicStream.microphone(
-        audioSource: AudioSource.UNPROCESSED,
+        audioSource: audioSource,
         sampleRate: _sampleRate,
         channelConfig: ChannelConfig.CHANNEL_IN_MONO,
         audioFormat: AudioFormat.ENCODING_PCM_16BIT,
@@ -234,15 +295,15 @@ class AudioProcessor extends StateNotifier<SaximeterState> {
 
       _micSubscription = _micStream?.listen(_onData);
       state = state.copyWith(isRecording: true);
-      
+
       // Enable Wakelock to keep screen on while recording
       WakelockPlus.toggle(enable: true);
-      
+
       _lastStrokeSampleIndex = 0;
       // Reset filter state
       _firBuffer.fillRange(0, 64, 0.0);
       _firIndex = 0;
-      
+
       // Reset Tracking
       _totalProcessedSamples = 0;
       _isTrackingPulse = false;
@@ -269,10 +330,10 @@ class AudioProcessor extends StateNotifier<SaximeterState> {
     _micSubscription?.cancel();
     _micSubscription = null;
     _calibrationTimer?.cancel();
-    
+
     // Disable Wakelock when recording stops
     WakelockPlus.toggle(enable: false);
-    
+
     state = state.copyWith(isRecording: false, isCalibrating: false);
   }
 
@@ -300,20 +361,20 @@ class AudioProcessor extends StateNotifier<SaximeterState> {
 
       // FIR Band Pass Filter (300Hz - 2500Hz)
       _firBuffer[_firIndex] = raw;
-      
+
       double sum = 0.0;
       for (int k = 0; k < 64; k++) {
         // Convolve: sum(h[k] * x[n-k])
         // _firBuffer wraps around. Most recent is at _firIndex.
         // x[n-k] is at (_firIndex - k) % 64.
         // Dart % handles negatives correctly for this if we do (index + 64 - k) % 64
-        int bufferIdx = (_firIndex + 64 - k) % 64;
+        final int bufferIdx = (_firIndex + 64 - k) % 64;
         sum += _firCoefficients[k] * _firBuffer[bufferIdx];
       }
       _firIndex = (_firIndex + 1) % 64;
-      
+
       final double filtered = sum;
-      
+
       final double absVal = filtered.abs(); // Rectified amplitude
       final double rawSlope = absVal - _prevAbsVal;
       _prevAbsVal = absVal;
@@ -359,43 +420,47 @@ class AudioProcessor extends StateNotifier<SaximeterState> {
         if (!_isConfirmingTrigger) {
           // [IDLE STATE]
           // Trigger on SHARP RAW SLOPE or exceeding volume threshold
-          if (rawSlope > (state.threshold * 0.6) || _envelope > state.threshold) {
-             // START CONFIRMATION WINDOW (3ms)
-             _isConfirmingTrigger = true;
-             _triggerAccumulator = 0.0;
-             _triggerSampleCount = 0;
-             _candidatePulseStartSample = _totalProcessedSamples;
+          if (rawSlope > (state.threshold * 0.6) ||
+              _envelope > state.threshold) {
+            // START CONFIRMATION WINDOW (3ms)
+            _isConfirmingTrigger = true;
+            _triggerAccumulator = 0.0;
+            _triggerSampleCount = 0;
+            _candidatePulseStartSample = _totalProcessedSamples;
           }
         } else {
           // [CONFIRMATION STATE] - Accumulate energy for ~3ms to reject clicks
           _triggerAccumulator += absVal;
           _triggerSampleCount++;
 
-          if (_triggerSampleCount >= 132) { // ~3ms @ 44.1kHz
+          if (_triggerSampleCount >= 132) {
+            // ~3ms @ 44.1kHz
             final double avgEnergy = _triggerAccumulator / _triggerSampleCount;
             _isConfirmingTrigger = false;
 
             // CHECK: Did the signal sustain enough energy?
             // We use a lower threshold (0.4x) for the average because the attack phase might be ramping up.
             if (avgEnergy > (state.threshold * 0.4)) {
-               // CONFIRMED BLOW
-               _isTrackingPulse = true;
-               _pulseStartSample = _candidatePulseStartSample;
-               _pulsePeakAmp = _envelope; // Start with current envelope
+              // CONFIRMED BLOW
+              _isTrackingPulse = true;
+              _pulseStartSample = _candidatePulseStartSample;
+              _pulsePeakAmp = _envelope; // Start with current envelope
 
-               // 2. Look-Forward: Set a window to check the next 10ms (and past 30ms) for logical peak.
-               _lookForwardEndSample = _totalProcessedSamples + _lookForwardSamples;
-               _rollingMaxAbsVal = 0.0; // Reset for next blow
+              // 2. Look-Forward: Set a window to check the next 10ms (and past 30ms) for logical peak.
+              _lookForwardEndSample =
+                  _totalProcessedSamples + _lookForwardSamples;
+              _rollingMaxAbsVal = 0.0; // Reset for next blow
             } else {
-               // FALSE ALARM (Transient click or noise)
-               // Just go back to IDLE, no cooldown needed for noise.
-               print("Rejected transient noise (Avg amp: ${avgEnergy.toStringAsFixed(4)})");
+              // FALSE ALARM (Transient click or noise)
+              // Just go back to IDLE, no cooldown needed for noise.
+              print(
+                  "Rejected transient noise (Avg amp: ${avgEnergy.toStringAsFixed(4)})");
             }
           }
         }
-     } else {
+      } else {
         // [TRACKING STATE]
-        
+
         // 1. Update overall envelope peak for validation
         if (_envelope > _pulsePeakAmp) {
           _pulsePeakAmp = _envelope;
@@ -405,34 +470,35 @@ class AudioProcessor extends StateNotifier<SaximeterState> {
         if (_totalProcessedSamples == _lookForwardEndSample) {
           // Window: [Start - 30ms] to [Start + 10ms]
           final int windowStart = _pulseStartSample - 1323; // 30ms
-          final int windowEnd = _totalProcessedSamples; // Current (10ms after trigger)
-          
+          final int windowEnd =
+              _totalProcessedSamples; // Current (10ms after trigger)
+
           double maxScore = -1.0;
           int bestPeakIndex = _pulseStartSample; // Default
-          
+
           // Single Pass: Find Peak with Highest Score (Amplitude * Slope)
           for (int i = windowStart; i <= windowEnd; i++) {
-             if (i <= 3) continue; // Need i-3 to be valid
-             
-             // Circular buffer index lookup
-             final double val = _ampHistory[i % 2048];
-             // 3-Sample Slope: Rise over ~0.07ms for robustness against noise
-             final double prevVal = _ampHistory[(i - 3) % 2048];
-             
-             final double slope = val - prevVal;
-             
-             // Only consider rising edges with significant amplitude
-             if (slope > 0 && val > (state.threshold * 0.2)) {
-               // Score: Prioritize sharp impacts (High Slope) AND significant energy (High Amp)
-               final double score = val * slope;
-               
-               if (score > maxScore) {
-                 maxScore = score;
-                 bestPeakIndex = i;
-               }
-             }
+            if (i <= 3) continue; // Need i-3 to be valid
+
+            // Circular buffer index lookup
+            final double val = _ampHistory[i % 2048];
+            // 3-Sample Slope: Rise over ~0.07ms for robustness against noise
+            final double prevVal = _ampHistory[(i - 3) % 2048];
+
+            final double slope = val - prevVal;
+
+            // Only consider rising edges with significant amplitude
+            if (slope > 0 && val > (state.threshold * 0.2)) {
+              // Score: Prioritize sharp impacts (High Slope) AND significant energy (High Amp)
+              final double score = val * slope;
+
+              if (score > maxScore) {
+                maxScore = score;
+                bestPeakIndex = i;
+              }
+            }
           }
-          
+
           _pulseTimingSample = bestPeakIndex;
           // print("Peak Centering (Score-Based): Selected peak at ${(_pulseTimingSample - _pulseStartSample)/44.1}ms (Score: $maxScore)");
         }
@@ -440,7 +506,8 @@ class AudioProcessor extends StateNotifier<SaximeterState> {
         final int durationSamples = _totalProcessedSamples - _pulseStartSample;
 
         // Pulse termination (Drop or Timeout)
-        if (_envelope < (state.threshold * 0.5) || durationSamples >= _maxDurationSamples) {
+        if (_envelope < (state.threshold * 0.5) ||
+            durationSamples >= _maxDurationSamples) {
           // Validate and Process
           if (_pulsePeakAmp > state.threshold) {
             // SUCCESSFUL DETECTION
@@ -448,14 +515,14 @@ class AudioProcessor extends StateNotifier<SaximeterState> {
             // Ensure lockout covers at least X ms after the peak, AND at least 100ms after the signal dies down
             // to prevent immediate re-triggering if the pulse was forced to terminate by timeout.
             _cooldownUntilSample = dart_math.max(
-              _pulseTimingSample + _debounceSamples,
-              _totalProcessedSamples + 4410 // 100ms safety buffer
-            );
+                _pulseTimingSample + _debounceSamples,
+                _totalProcessedSamples + 4410 // 100ms safety buffer
+                );
           } else {
-             // Optional shadow update to keep rhythmic sync if loud but short
-             if (_pulsePeakAmp > state.threshold * 0.8) {
-               _lastStrokeSampleIndex = _pulseTimingSample;
-             }
+            // Optional shadow update to keep rhythmic sync if loud but short
+            if (_pulsePeakAmp > state.threshold * 0.8) {
+              _lastStrokeSampleIndex = _pulseTimingSample;
+            }
           }
           _isTrackingPulse = false;
         }
@@ -469,17 +536,17 @@ class AudioProcessor extends StateNotifier<SaximeterState> {
       _calibrationRMSValues.add(rms);
     }
   }
-  
+
   void _processStroke(double maxAmplitude, int peakSampleIndex) {
     // Note: Debounce is already handled by sample counting logic above.
-      
+
     // DETECTED STROKE
     double bpm = 0.0;
     double stroke = 0.0;
 
     if (_lastStrokeSampleIndex != 0) {
       final int deltaSamples = peakSampleIndex - _lastStrokeSampleIndex;
-      
+
       // Calculate time in seconds: samples / sampleRate
       final double deltaSeconds = deltaSamples / _sampleRate;
       final double deltaMs = deltaSeconds * 1000.0;
@@ -488,14 +555,14 @@ class AudioProcessor extends StateNotifier<SaximeterState> {
         print("Stroke Detected: deltaT = ${deltaMs.toStringAsFixed(1)}ms");
         // BPM = 60 / deltaSeconds
         bpm = 60.0 / deltaSeconds;
-        
-          final unitSystem = _ref.read(settingsProvider).unitSystem;
-          stroke = calculateStrokeDepth(deltaMs, unitSystem);
 
-          // Note: Removed the hard 12.5ft rejection to prevent 'reset to zero' issues.
-          // Large values now reflect reality (missing blows) rather than hiding data.
-        }
+        final unitSystem = _ref.read(settingsProvider).unitSystem;
+        stroke = calculateStrokeDepth(deltaMs, unitSystem);
+
+        // Note: Removed the hard 12.5ft rejection to prevent 'reset to zero' issues.
+        // Large values now reflect reality (missing blows) rather than hiding data.
       }
+    }
 
     _lastStrokeSampleIndex = peakSampleIndex;
 
@@ -525,7 +592,7 @@ class AudioProcessor extends StateNotifier<SaximeterState> {
         // Multiplier = (AvgPeak / baselineRMS) / 2
         if (state.baselineRMS > 0) {
           // Set threshold at 70% of the peak level
-          double peakToNoiseRatio = avgPeak / state.baselineRMS;
+          final double peakToNoiseRatio = avgPeak / state.baselineRMS;
           double targetMultiplier = (peakToNoiseRatio * 0.7);
 
           // Clamp for safety
@@ -534,7 +601,8 @@ class AudioProcessor extends StateNotifier<SaximeterState> {
 
           // Apply adjustment
           setThresholdMultiplier(targetMultiplier);
-          print("Auto-Sensitivity: Adjusted multiplier to ${targetMultiplier.toStringAsFixed(1)} based on avg blow peak ${avgPeak.toStringAsFixed(3)}");
+          print(
+              "Auto-Sensitivity: Adjusted multiplier to ${targetMultiplier.toStringAsFixed(1)} based on avg blow peak ${avgPeak.toStringAsFixed(3)}");
         }
       }
     }
@@ -546,17 +614,17 @@ class AudioProcessor extends StateNotifier<SaximeterState> {
   /// For Metric: g = 9.80665 m/s^2, offset = 0.1 m
   static double calculateStrokeDepth(double deltaMs, UnitSystem unitSystem) {
     if (deltaMs <= 0) return 0.0;
-    
+
     final bool isMetric = unitSystem == UnitSystem.metric;
     final double g = isMetric ? 9.80665 : 32.174;
     final double offset = isMetric ? 0.1 : 0.328;
-    
+
     final double tSeconds = deltaMs / 1000.0; // Period T in seconds
-    
+
     // stroke = 1/2 * g * (T/2)^2 - offset
     final double halfT = tSeconds / 2.0;
-    double stroke = 0.5 * g * (halfT * halfT) - offset;
-    
+    final double stroke = 0.5 * g * (halfT * halfT) - offset;
+
     // Ensure we don't return negative values
     return stroke > 0 ? stroke : 0.0;
   }
@@ -568,7 +636,6 @@ class AudioProcessor extends StateNotifier<SaximeterState> {
     super.dispose();
   }
 }
-
 
 // --- Provider ---
 final audioProcessorProvider =

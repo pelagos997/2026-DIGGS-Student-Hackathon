@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Diggs xmlns="http://diggsml.org/schemas/3"
+    xmlns:diggs="http://diggsml.org/schemas/3"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xmlns:xlink="http://www.w3.org/1999/xlink"
+    xmlns:gml="http://www.opengis.net/gml/3.2"
+    xmlns:glr="http://www.opengis.net/gml/3.3/lr"
+    xsi:schemaLocation="http://diggsml.org/schemas/3 https://diggsml.org/schemas/3.0.0/Diggs.xsd"
+    gml:id="diggs_1">
+    <documentInformation>
+        <DocumentInformation gml:id="document_info_1">
+            <creationDate>2026-03-08</creationDate>
+        </DocumentInformation>
+    </documentInformation>
+
+    <project>
+        <Project gml:id="project_Doc_Export_Test">
+            <gml:name>Doc Export Test</gml:name>
+            <gml:name codeSpace="Saximeter">Kansas City, MO</gml:name>
+        </Project>

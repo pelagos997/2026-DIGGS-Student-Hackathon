@@ -52,9 +52,9 @@ class HammerSelectionWidget extends ConsumerWidget {
           String strokeVal = "-";
           String powerVal = "-";
 
-          String weightLabel = isMetric ? "Weight (kN)" : "Weight (kips)";
-          String strokeLabel = isMetric ? "Stroke (m)" : "Stroke (ft)";
-          String powerLabel = isMetric ? "Power (kNm)" : "Power (kip-ft)";
+          final String weightLabel = isMetric ? "Weight (kN)" : "Weight (kips)";
+          final String strokeLabel = isMetric ? "Stroke (m)" : "Stroke (ft)";
+          final String powerLabel = isMetric ? "Power (kNm)" : "Power (kip-ft)";
 
           if (hammer != null) {
             final double weight = isMetric ? hammer.weight * 4.4482216153 : hammer.weight;
@@ -131,7 +131,7 @@ class HammerSelectionWidget extends ConsumerWidget {
             ),
             isExpanded: true,
             hint: Text(hint),
-            value: value,
+            initialValue: value,
             items: items.map((String item) {
               return DropdownMenuItem<String>(
                 value: item,

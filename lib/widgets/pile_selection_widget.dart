@@ -40,6 +40,12 @@ class PileSelectionWidget extends ConsumerWidget {
           hint: "Select Pile Type",
           isDisabled: pileState.selectedMaterial == null,
         ),
+        if (pileState.selectedMaterial != null &&
+            pileState.availablePileTypes.isEmpty)
+          _buildStatusHint(
+            "No pile types are available for this material/unit combination.",
+            isError: true,
+          ),
 
         // 3. Section Size Dropdown
         _buildStringDropdown(
@@ -51,6 +57,16 @@ class PileSelectionWidget extends ConsumerWidget {
           isDisabled: pileState.selectedPileType == null,
           isLoading: pileState.isLoading,
         ),
+        if (pileState.selectedPileType != null && !pileState.isLoading)
+          _buildSectionCountHint(pileState.availableSectionSizes.length),
+        if (pileState.selectedPileType != null &&
+            !pileState.isLoading &&
+            pileState.availableSectionSizes.isEmpty)
+          _buildStatusHint(
+            pileState.sectionStatusMessage ??
+                "No sections matched the current filters.",
+            isError: true,
+          ),
 
         const SizedBox(height: 8),
 
@@ -60,7 +76,7 @@ class PileSelectionWidget extends ConsumerWidget {
             final unitSystem = ref.watch(settingsProvider).unitSystem;
             final isMetric = unitSystem == UnitSystem.metric;
             final double area = pileState.selectedSection!.crossSectionArea;
-            
+
             // Value is used directly from CSV (Imperial CSV has sq. in, Metric CSV has sq. cm)
             final String unitLabel = isMetric ? "sq. cm" : "sq. in.";
 
@@ -111,7 +127,7 @@ class PileSelectionWidget extends ConsumerWidget {
             ),
             isExpanded: true,
             hint: Text(hint),
-            value: items.contains(value) ? value : null,
+            initialValue: items.contains(value) ? value : null,
             items: items.map((T item) {
               return DropdownMenuItem<T>(
                 value: item,
@@ -169,7 +185,7 @@ class PileSelectionWidget extends ConsumerWidget {
                   ),
                   isExpanded: true,
                   hint: Text(hint),
-                  value: items.contains(value) ? value : null,
+                  initialValue: items.contains(value) ? value : null,
                   items: items.map((String item) {
                     return DropdownMenuItem<String>(
                       value: item,
@@ -210,6 +226,58 @@ class PileSelectionWidget extends ConsumerWidget {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildSectionCountHint(int count) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: const Color(0xFFE8F0FE),
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Text(
+            "Section options loaded: $count",
+            style: GoogleFonts.inter(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: Colors.blue[800],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStatusHint(String message, {bool isError = false}) {
+    final bgColor = isError ? const Color(0xFFFFEBEE) : const Color(0xFFE8F5E9);
+    final textColor = isError ? Colors.red[700] : Colors.green[700];
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: bgColor,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: isError ? const Color(0xFFFFCDD2) : const Color(0xFFC8E6C9),
+          ),
+        ),
+        child: Text(
+          message,
+          style: GoogleFonts.inter(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: textColor,
+          ),
+        ),
+      ),
     );
   }
 }

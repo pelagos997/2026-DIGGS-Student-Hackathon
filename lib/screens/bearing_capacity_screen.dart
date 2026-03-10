@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../core/hammer_logic.dart';
 import '../core/pile_session_logic.dart';
-import '../core/settings_logic.dart';
 
 class BearingCapacityScreen extends ConsumerStatefulWidget {
   const BearingCapacityScreen({super.key});

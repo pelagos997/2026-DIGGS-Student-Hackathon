@@ -32,6 +32,8 @@ class PileLogEntry {
 class SessionState {
   final String projectName;
   final String projectLocation;
+  final double? projectLatitude;
+  final double? projectLongitude;
   final String contractorName;
   final String inspectorName;
   final String pileGroup;
@@ -52,11 +54,14 @@ class SessionState {
   // I will average the stroke for the interval.
   final int strokeSampleCount;
   final List<BlowDetail> currentIntervalBlows; // Track individual blows
-  final bool isBearingCapacityCalculated; // NEW: Track if calculation was performed
+  final bool
+      isBearingCapacityCalculated; // NEW: Track if calculation was performed
 
   SessionState({
     this.projectName = '',
     this.projectLocation = '',
+    this.projectLatitude,
+    this.projectLongitude,
     this.contractorName = '',
     this.inspectorName = '',
     this.pileGroup = '',
@@ -77,6 +82,8 @@ class SessionState {
   SessionState copyWith({
     String? projectName,
     String? projectLocation,
+    double? projectLatitude,
+    double? projectLongitude,
     String? contractorName,
     String? inspectorName,
     String? pileGroup,
@@ -96,6 +103,8 @@ class SessionState {
     return SessionState(
       projectName: projectName ?? this.projectName,
       projectLocation: projectLocation ?? this.projectLocation,
+      projectLatitude: projectLatitude ?? this.projectLatitude,
+      projectLongitude: projectLongitude ?? this.projectLongitude,
       contractorName: contractorName ?? this.contractorName,
       inspectorName: inspectorName ?? this.inspectorName,
       pileGroup: pileGroup ?? this.pileGroup,
@@ -112,7 +121,8 @@ class SessionState {
           currentIntervalStrokeSum ?? this.currentIntervalStrokeSum,
       strokeSampleCount: strokeSampleCount ?? this.strokeSampleCount,
       currentIntervalBlows: currentIntervalBlows ?? this.currentIntervalBlows,
-      isBearingCapacityCalculated: isBearingCapacityCalculated ?? this.isBearingCapacityCalculated,
+      isBearingCapacityCalculated:
+          isBearingCapacityCalculated ?? this.isBearingCapacityCalculated,
     );
   }
 }
@@ -125,6 +135,8 @@ class PileSessionNotifier extends StateNotifier<SessionState> {
   void startSession({
     required String projectName,
     required String projectLocation,
+    double? projectLatitude,
+    double? projectLongitude,
     required String contractorName,
     required String inspectorName,
     required String pileGroup,
@@ -137,6 +149,8 @@ class PileSessionNotifier extends StateNotifier<SessionState> {
     state = SessionState(
       projectName: projectName,
       projectLocation: projectLocation,
+      projectLatitude: projectLatitude,
+      projectLongitude: projectLongitude,
       contractorName: contractorName,
       inspectorName: inspectorName,
       pileGroup: pileGroup,
@@ -150,31 +164,46 @@ class PileSessionNotifier extends StateNotifier<SessionState> {
     );
   }
 
+  void setProjectCoordinates({
+    required double latitude,
+    required double longitude,
+  }) {
+    state = state.copyWith(
+      projectLatitude: latitude,
+      projectLongitude: longitude,
+    );
+  }
+
+  void setProjectLocation(String location) {
+    state = state.copyWith(projectLocation: location);
+  }
+
   // Called when audio processor detects a blow with specific BPM/Stroke
   void recordBlow(double strokeHeight) {
     final newBlow = BlowDetail(
       strokeHeight: strokeHeight,
       timestamp: DateTime.now(),
     );
-    
+
     // Only increment blow count if it has a realistic stroke height (> 0.5 ft)
     // OR if it is the very first blow of the interval.
     // This helps filter out the "immediate false triggers" described by the user.
-    final bool shouldIncrementCount = strokeHeight > 0.5 || state.currentIntervalBlowCount == 0;
+    final bool shouldIncrementCount =
+        strokeHeight > 0.5 || state.currentIntervalBlowCount == 0;
 
     // A stroke is valid for averaging if it is between 0.5 ft and the hammer's rated maximum.
-    final bool isValidStroke = strokeHeight > 0.5 && strokeHeight <= state.maxHammerStroke;
+    final bool isValidStroke =
+        strokeHeight > 0.5 && strokeHeight <= state.maxHammerStroke;
 
     state = state.copyWith(
-      currentIntervalBlowCount: shouldIncrementCount 
-          ? state.currentIntervalBlowCount + 1 
+      currentIntervalBlowCount: shouldIncrementCount
+          ? state.currentIntervalBlowCount + 1
           : state.currentIntervalBlowCount,
-      currentIntervalStrokeSum: isValidStroke 
-          ? state.currentIntervalStrokeSum + strokeHeight 
+      currentIntervalStrokeSum: isValidStroke
+          ? state.currentIntervalStrokeSum + strokeHeight
           : state.currentIntervalStrokeSum,
-      strokeSampleCount: isValidStroke 
-          ? state.strokeSampleCount + 1 
-          : state.strokeSampleCount,
+      strokeSampleCount:
+          isValidStroke ? state.strokeSampleCount + 1 : state.strokeSampleCount,
       currentIntervalBlows: shouldIncrementCount
           ? [...state.currentIntervalBlows, newBlow]
           : state.currentIntervalBlows,
@@ -203,7 +232,8 @@ class PileSessionNotifier extends StateNotifier<SessionState> {
       blowCount: state.currentIntervalBlowCount,
       timestamp: DateTime.now(),
       stroke: avgStroke,
-      blows: state.currentIntervalBlows, // Store all counted blows for accurate PDF reporting
+      blows: state
+          .currentIntervalBlows, // Store all counted blows for accurate PDF reporting
     );
 
     state = state.copyWith(
@@ -228,24 +258,24 @@ class PileSessionNotifier extends StateNotifier<SessionState> {
   }
 
   void finalizeSession(double finalDepth) {
-     // Calculate stats for pending blows
+    // Calculate stats for pending blows
     final double avgStroke = state.strokeSampleCount > 0
         ? state.currentIntervalStrokeSum / state.strokeSampleCount
         : 0.0;
-        
+
     // If we have data, create a log entry
     List<PileLogEntry> updatedLogs = state.logs;
-    
+
     // Only add a log entry if we have blows.
     if (state.currentIntervalBlowCount > 0) {
-        final newLog = PileLogEntry(
-          depth: finalDepth, 
-          blowCount: state.currentIntervalBlowCount,
-          timestamp: DateTime.now(),
-          stroke: avgStroke,
-          blows: state.currentIntervalBlows,
-        );
-        updatedLogs = [newLog, ...state.logs];
+      final newLog = PileLogEntry(
+        depth: finalDepth,
+        blowCount: state.currentIntervalBlowCount,
+        timestamp: DateTime.now(),
+        stroke: avgStroke,
+        blows: state.currentIntervalBlows,
+      );
+      updatedLogs = [newLog, ...state.logs];
     }
 
     state = state.copyWith(

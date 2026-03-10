@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import '../core/pile_session_logic.dart';
@@ -7,8 +10,10 @@ import '../core/audio_processor.dart';
 import '../core/export_service.dart';
 import '../core/hammer_logic.dart';
 import '../core/pile_logic.dart';
+import '../core/project_sync_service.dart';
 import '../core/settings_logic.dart';
 import 'bearing_capacity_screen.dart';
+import '../widgets/location_selector_modal.dart';
 
 class LogScreen extends ConsumerWidget {
   const LogScreen({super.key});
@@ -63,10 +68,14 @@ class LogScreen extends ConsumerWidget {
             tooltip: "Calibrate Noise Level",
           ),
           IconButton(
-            icon: const Icon(Icons.arrow_forward, color: Colors.white,),
+            icon: const Icon(
+              Icons.arrow_forward,
+              color: Colors.white,
+            ),
             onPressed: () {
               Navigator.of(context).push(
-                MaterialPageRoute(builder: (context) => const BearingCapacityScreen()),
+                MaterialPageRoute(
+                    builder: (context) => const BearingCapacityScreen()),
               );
             },
             tooltip: "Bearing Capacity",
@@ -82,7 +91,8 @@ class LogScreen extends ConsumerWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Expanded(child: _buildInfoItem("Project", sessionState.projectName)),
+                Expanded(
+                    child: _buildInfoItem("Project", sessionState.projectName)),
                 Expanded(
                   child: _buildInfoItem(
                     "Pile",
@@ -107,13 +117,18 @@ class LogScreen extends ConsumerWidget {
               contentPadding: const EdgeInsets.symmetric(horizontal: 16),
               title: Row(
                 children: [
-                  Expanded(child: _buildTableHeader("Depth (${ref.watch(settingsProvider).unitSystem.unitSuffix})")),
+                  Expanded(
+                      child: _buildTableHeader(
+                          "Depth (${ref.watch(settingsProvider).unitSystem.unitSuffix})")),
                   Expanded(child: _buildTableHeader("Blow Count")),
                   Expanded(child: _buildTableHeader("Time")),
-                  Expanded(child: _buildTableHeader("Stroke (${ref.watch(settingsProvider).unitSystem.unitSuffix})")),
+                  Expanded(
+                      child: _buildTableHeader(
+                          "Stroke (${ref.watch(settingsProvider).unitSystem.unitSuffix})")),
                 ],
               ),
-              trailing: const SizedBox(width: 20), // Matches the expansion icon width
+              trailing:
+                  const SizedBox(width: 20), // Matches the expansion icon width
             ),
           ),
 
@@ -124,7 +139,7 @@ class LogScreen extends ConsumerWidget {
               itemBuilder: (context, index) {
                 final log = sessionState.logs[index];
                 final hasBlows = log.blows.isNotEmpty;
-                
+
                 return Container(
                   decoration: BoxDecoration(
                     border: Border(
@@ -136,9 +151,10 @@ class LogScreen extends ConsumerWidget {
                     tilePadding: const EdgeInsets.symmetric(horizontal: 16),
                     childrenPadding: EdgeInsets.zero,
                     iconColor: Colors.grey[600],
-                    collapsedIconColor: hasBlows ? Colors.blue : Colors.grey[400],
-                    trailing: hasBlows 
-                        ? Icon(Icons.expand_more, size: 20)
+                    collapsedIconColor:
+                        hasBlows ? Colors.blue : Colors.grey[400],
+                    trailing: hasBlows
+                        ? const Icon(Icons.expand_more, size: 20)
                         : const SizedBox(width: 20),
                     title: Row(
                       children: [
@@ -155,7 +171,9 @@ class LogScreen extends ConsumerWidget {
                         ),
                         Expanded(
                           child: _buildTableCell(
-                            log.stroke == 0 ? "- - -" : log.stroke.toStringAsFixed(2),
+                            log.stroke == 0
+                                ? "- - -"
+                                : log.stroke.toStringAsFixed(2),
                           ),
                         ),
                       ],
@@ -191,7 +209,8 @@ class LogScreen extends ConsumerWidget {
                                                   color: Colors.grey[700])),
                                         ),
                                         Expanded(
-                                          child: Text("Stroke (${ref.watch(settingsProvider).unitSystem.unitSuffix})",
+                                          child: Text(
+                                              "Stroke (${ref.watch(settingsProvider).unitSystem.unitSuffix})",
                                               textAlign: TextAlign.center,
                                               style: GoogleFonts.inter(
                                                   fontSize: 11,
@@ -211,8 +230,8 @@ class LogScreen extends ConsumerWidget {
                                     final blowIndex = entry.key;
                                     final blow = entry.value;
                                     return Padding(
-                                      padding:
-                                          const EdgeInsets.symmetric(vertical: 4),
+                                      padding: const EdgeInsets.symmetric(
+                                          vertical: 4),
                                       child: Row(
                                         children: [
                                           Expanded(
@@ -233,9 +252,14 @@ class LogScreen extends ConsumerWidget {
                                           ),
                                           Expanded(
                                             child: Text(
-                                                blow.strokeHeight > ref.read(pileSessionProvider).maxHammerStroke
+                                                blow.strokeHeight >
+                                                        ref
+                                                            .read(
+                                                                pileSessionProvider)
+                                                            .maxHammerStroke
                                                     ? "- - -"
-                                                    : blow.strokeHeight.toStringAsFixed(2),
+                                                    : blow.strokeHeight
+                                                        .toStringAsFixed(2),
                                                 textAlign: TextAlign.center,
                                                 style: GoogleFonts.inter(
                                                     fontSize: 12,
@@ -283,7 +307,8 @@ class LogScreen extends ConsumerWidget {
                     child: Text(
                       "Blows: ${sessionState.currentIntervalBlowCount}",
                       textAlign: TextAlign.center,
-                      style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 13),
+                      style: GoogleFonts.inter(
+                          fontWeight: FontWeight.bold, fontSize: 13),
                     ),
                   ),
                   Expanded(
@@ -291,7 +316,8 @@ class LogScreen extends ConsumerWidget {
                     child: Text(
                       "Stroke: ${audioState.lastCalculatedStroke.toStringAsFixed(2)}${ref.watch(settingsProvider).unitSystem.unitSuffix}",
                       textAlign: TextAlign.center,
-                      style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 13),
+                      style: GoogleFonts.inter(
+                          fontWeight: FontWeight.bold, fontSize: 13),
                     ),
                   ),
                   Expanded(
@@ -301,8 +327,9 @@ class LogScreen extends ConsumerWidget {
                       textAlign: TextAlign.center,
                       style: TextStyle(
                           fontSize: 13,
-                          color:
-                              audioState.isRecording ? Colors.green : Colors.red,
+                          color: audioState.isRecording
+                              ? Colors.green
+                              : Colors.red,
                           fontWeight: FontWeight.bold),
                     ),
                   ),
@@ -376,24 +403,24 @@ class LogScreen extends ConsumerWidget {
                   child: Column(
                     children: [
                       // Auto Sensitivity Toggle
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Expanded(
-                                child: Text("Auto-Sensitivity",
-                                    style: GoogleFonts.inter(
-                                        fontSize: 12, fontWeight: FontWeight.bold)),
-                              ),
-                              Switch(
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                            child: Text("Auto-Sensitivity",
+                                style: GoogleFonts.inter(
+                                    fontSize: 12, fontWeight: FontWeight.bold)),
+                          ),
+                          Switch(
                             value: audioState.isAutoSensitivity,
-                            activeColor: Colors.blue,
+                            activeThumbColor: Colors.blue,
                             onChanged: (val) {
                               audioNotifier.toggleAutoSensitivity(val);
                             },
                           ),
                         ],
                       ),
-                      
+
                       Opacity(
                         opacity: audioState.isAutoSensitivity ? 0.5 : 1.0,
                         child: Column(
@@ -404,7 +431,8 @@ class LogScreen extends ConsumerWidget {
                                 Expanded(
                                   child: Text("Sensitivity",
                                       style: GoogleFonts.inter(
-                                          fontSize: 12, fontWeight: FontWeight.bold)),
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.bold)),
                                 ),
                                 Text(
                                     "${audioState.customThresholdMultiplier.toStringAsFixed(0)}x RMS",
@@ -419,11 +447,11 @@ class LogScreen extends ConsumerWidget {
                               divisions: 26, // 1.0 increments (30 - 4)
                               label: audioState.customThresholdMultiplier
                                   .toStringAsFixed(0),
-                              onChanged: audioState.isAutoSensitivity 
-                                ? null 
-                                : (val) {
-                                    audioNotifier.setThresholdMultiplier(val);
-                                  },
+                              onChanged: audioState.isAutoSensitivity
+                                  ? null
+                                  : (val) {
+                                      audioNotifier.setThresholdMultiplier(val);
+                                    },
                             ),
                           ],
                         ),
@@ -442,24 +470,8 @@ class LogScreen extends ConsumerWidget {
               width: double.infinity,
               height: 56,
               child: ElevatedButton(
-                onPressed: () {
-                  final sessionState = ref.read(pileSessionProvider);
-                  final audioState = ref.read(audioProcessorProvider);
-                  final unitSystem = ref.read(settingsProvider).unitSystem;
-
-                  // Stop recording when entering the finalization flow to avoid accidental triggers
-                  if (audioState.isRecording) {
-                    ref.read(audioProcessorProvider.notifier).toggleRecording();
-                  }
-
-                  if (sessionState.isBearingCapacityCalculated) {
-                    _showExportOptions(context, ref);
-                  } else if (unitSystem == UnitSystem.imperial) {
-                    _showFinalDepthPrompt(context, ref);
-                  } else {
-                    // Metric: Skip bearing capacity, just final depth then export
-                    _showFinalDepthPrompt(context, ref);
-                  }
+                onPressed: () async {
+                  await _handleStopPressed(context, ref);
                 },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Colors.red[700],
@@ -483,9 +495,47 @@ class LogScreen extends ConsumerWidget {
     );
   }
 
+  Future<void> _handleStopPressed(BuildContext context, WidgetRef ref) async {
+    final currentSession = ref.read(pileSessionProvider);
+    final locationResult = await showLocationSelectorModal(
+      context,
+      initialLat: currentSession.projectLatitude,
+      initialLon: currentSession.projectLongitude,
+    );
+
+    if (locationResult == null || !context.mounted) {
+      return;
+    }
+
+    final sessionNotifier = ref.read(pileSessionProvider.notifier);
+    sessionNotifier.setProjectCoordinates(
+      latitude: locationResult.latitude,
+      longitude: locationResult.longitude,
+    );
+
+    final resolvedAddress = locationResult.resolvedAddress?.trim();
+    if (resolvedAddress != null && resolvedAddress.isNotEmpty) {
+      sessionNotifier.setProjectLocation(resolvedAddress);
+    }
+
+    final audioState = ref.read(audioProcessorProvider);
+    if (audioState.isRecording) {
+      ref.read(audioProcessorProvider.notifier).toggleRecording();
+    }
+
+    final updatedSession = ref.read(pileSessionProvider);
+    if (updatedSession.isBearingCapacityCalculated) {
+      _showExportOptions(context, ref);
+      return;
+    }
+
+    _showFinalDepthPrompt(context, ref);
+  }
+
   void _showFinalDepthPrompt(BuildContext context, WidgetRef ref) {
     // Initialize with empty text to force manual entry
-    final TextEditingController depthController = TextEditingController(text: "");
+    final TextEditingController depthController =
+        TextEditingController(text: "");
 
     showDialog(
       context: context,
@@ -497,18 +547,21 @@ class LogScreen extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text("Enter the final penetration depth (${ref.read(settingsProvider).unitSystem.unitSuffix}):",
+            Text(
+                "Enter the final penetration depth (${ref.read(settingsProvider).unitSystem.unitSuffix}):",
                 style: GoogleFonts.inter()),
             const SizedBox(height: 16),
             TextField(
               controller: depthController,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
               autofocus: true, // Focus automatically so keyboard pops up
               decoration: InputDecoration(
                 suffixText: ref.read(settingsProvider).unitSystem.unitSuffix,
                 hintText: "0.00",
                 border: const OutlineInputBorder(),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
               ),
             ),
           ],
@@ -523,9 +576,11 @@ class LogScreen extends ConsumerWidget {
             onPressed: () {
               final newDepth = double.tryParse(depthController.text);
               if (newDepth != null) {
-                ref.read(pileSessionProvider.notifier).finalizeSession(newDepth);
+                ref
+                    .read(pileSessionProvider.notifier)
+                    .finalizeSession(newDepth);
                 Navigator.pop(context);
-                
+
                 final unitSystem = ref.read(settingsProvider).unitSystem;
                 if (unitSystem == UnitSystem.imperial) {
                   _showBearingCapacityPrompt(context, ref);
@@ -543,7 +598,6 @@ class LogScreen extends ConsumerWidget {
     );
   }
 
-
   void _showBearingCapacityPrompt(BuildContext context, WidgetRef ref) {
     showDialog(
       context: context,
@@ -560,13 +614,15 @@ class LogScreen extends ConsumerWidget {
               _showExportOptions(context, ref); // Show export options
             },
             child: Text("No",
-                style: GoogleFonts.inter(color: Colors.red[700], fontWeight: FontWeight.bold)),
+                style: GoogleFonts.inter(
+                    color: Colors.red[700], fontWeight: FontWeight.bold)),
           ),
           TextButton(
             onPressed: () {
               Navigator.pop(context); // Close dialog
               Navigator.of(context).push(
-                MaterialPageRoute(builder: (context) => const BearingCapacityScreen()),
+                MaterialPageRoute(
+                    builder: (context) => const BearingCapacityScreen()),
               );
             },
             child: Text("Yes",
@@ -580,7 +636,8 @@ class LogScreen extends ConsumerWidget {
 
   void _showExportOptions(BuildContext context, WidgetRef ref) {
     final sessionState = ref.read(pileSessionProvider);
-    final TextEditingController frequencyController = TextEditingController(text: "1");
+    final TextEditingController frequencyController =
+        TextEditingController(text: "1");
 
     if (sessionState.logs.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -597,19 +654,18 @@ class LogScreen extends ConsumerWidget {
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (context) {
-        return StatefulBuilder(
-          builder: (context, setModalState) {
-            return Padding(
-              padding: EdgeInsets.only(
-                bottom: MediaQuery.of(context).viewInsets.bottom,
-              ),
-              child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 24),
-                child: SafeArea(
-                  child: SingleChildScrollView(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
+        return StatefulBuilder(builder: (context, setModalState) {
+          return Padding(
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.of(context).viewInsets.bottom,
+            ),
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: 24),
+              child: SafeArea(
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 24),
                         child: Text(
@@ -622,7 +678,7 @@ class LogScreen extends ConsumerWidget {
                         ),
                       ),
                       const SizedBox(height: 24),
-                      
+
                       // Frequency Input
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -632,7 +688,8 @@ class LogScreen extends ConsumerWidget {
                               flex: 3,
                               child: Text(
                                 "Line Print Frequency\n(every X blows)",
-                                style: GoogleFonts.inter(fontSize: 14, color: Colors.grey[700]),
+                                style: GoogleFonts.inter(
+                                    fontSize: 14, color: Colors.grey[700]),
                               ),
                             ),
                             const SizedBox(width: 16),
@@ -643,7 +700,8 @@ class LogScreen extends ConsumerWidget {
                                 keyboardType: TextInputType.number,
                                 textAlign: TextAlign.center,
                                 decoration: InputDecoration(
-                                  contentPadding: const EdgeInsets.symmetric(vertical: 8),
+                                  contentPadding:
+                                      const EdgeInsets.symmetric(vertical: 8),
                                   border: OutlineInputBorder(
                                     borderRadius: BorderRadius.circular(8),
                                   ),
@@ -653,42 +711,74 @@ class LogScreen extends ConsumerWidget {
                           ],
                         ),
                       ),
-                      
+
                       const SizedBox(height: 24),
                       ListTile(
                         leading: const CircleAvatar(
                           backgroundColor: Color(0xFFE8F5E9),
                           child: Icon(Icons.save_alt, color: Colors.green),
                         ),
-                        title: Text("Save to Phone", style: GoogleFonts.inter()),
+                        title:
+                            Text("Save to Phone", style: GoogleFonts.inter()),
                         subtitle: Text("Saves PDF to Downloads folder",
-                            style: GoogleFonts.inter(fontSize: 12, color: Colors.grey[600])),
+                            style: GoogleFonts.inter(
+                                fontSize: 12, color: Colors.grey[600])),
                         onTap: () async {
-                          final int freq = int.tryParse(frequencyController.text) ?? 1;
-                          final hammer = ref.read(hammerSelectionProvider).selectedHammer;
+                          final preparedSession =
+                              await _prepareSessionForExport(context, ref);
+                          if (preparedSession == null) {
+                            return;
+                          }
+
+                          final int freq =
+                              int.tryParse(frequencyController.text) ?? 1;
+                          final hammer =
+                              ref.read(hammerSelectionProvider).selectedHammer;
                           final pileState = ref.read(pileSelectionProvider);
-                          final unitSystem = ref.read(settingsProvider).unitSystem;
+                          final unitSystem =
+                              ref.read(settingsProvider).unitSystem;
 
                           final exportResult = await ExportService.saveToDevice(
-                            sessionState,
+                            preparedSession,
                             hammer: hammer,
                             printFrequency: freq,
                             pileState: pileState,
-                            pileLength: sessionState.pileLength,
+                            pileLength: preparedSession.pileLength,
                             unitSystem: unitSystem,
                           );
 
-                          ref.read(pileSessionProvider.notifier).clearSession();
-                          if (context.mounted) {
-                            Navigator.of(context).popUntil((route) => route.isFirst);
+                          if (!context.mounted) return;
+                          if (!exportResult.success) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
                                 content: Text(exportResult.message),
-                                backgroundColor: exportResult.success ? Colors.green[700] : Colors.red[700],
+                                backgroundColor: Colors.red[700],
                                 duration: const Duration(seconds: 4),
                               ),
                             );
+                            return;
                           }
+
+                          final syncSummary = await _syncXmlForExport(
+                            preparedSession: preparedSession,
+                            hammer: hammer,
+                            unitSystem: unitSystem,
+                          );
+                          if (!context.mounted) return;
+
+                          ref.read(pileSessionProvider.notifier).clearSession();
+                          Navigator.of(context).popUntil((route) => route.isFirst);
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                syncSummary.message.isEmpty
+                                    ? exportResult.message
+                                    : '${exportResult.message}\n${syncSummary.message}',
+                              ),
+                              backgroundColor: syncSummary.backgroundColor,
+                              duration: const Duration(seconds: 4),
+                            ),
+                          );
                         },
                       ),
                       const Divider(indent: 24, endIndent: 24),
@@ -699,22 +789,83 @@ class LogScreen extends ConsumerWidget {
                         ),
                         title: Text("Share PDF", style: GoogleFonts.inter()),
                         subtitle: Text("Send via email, messaging, etc.",
-                            style: GoogleFonts.inter(fontSize: 12, color: Colors.grey[600])),
-                        onTap: () {
-                          final int freq = int.tryParse(frequencyController.text) ?? 1;
-                          final hammer = ref.read(hammerSelectionProvider).selectedHammer;
+                            style: GoogleFonts.inter(
+                                fontSize: 12, color: Colors.grey[600])),
+                        onTap: () async {
+                          final preparedSession =
+                              await _prepareSessionForExport(context, ref);
+                          if (preparedSession == null) {
+                            return;
+                          }
+
+                          final int freq =
+                              int.tryParse(frequencyController.text) ?? 1;
+                          final hammer =
+                              ref.read(hammerSelectionProvider).selectedHammer;
                           final pileState = ref.read(pileSelectionProvider);
-                          final unitSystem = ref.read(settingsProvider).unitSystem;
-                          ExportService.sharePDF(
-                            sessionState, 
+                          final unitSystem =
+                              ref.read(settingsProvider).unitSystem;
+                          await ExportService.sharePDF(
+                            preparedSession,
                             hammer: hammer,
                             printFrequency: freq,
                             pileState: pileState,
-                            pileLength: sessionState.pileLength,
+                            pileLength: preparedSession.pileLength,
                             unitSystem: unitSystem,
                           );
+
                           ref.read(pileSessionProvider.notifier).clearSession();
-                          Navigator.of(context).popUntil((route) => route.isFirst);
+                          if (context.mounted) {
+                            Navigator.of(context)
+                                .popUntil((route) => route.isFirst);
+                          }
+                        },
+                      ),
+                      const Divider(indent: 24, endIndent: 24),
+                      ListTile(
+                        leading: const CircleAvatar(
+                          backgroundColor: Color(0xFFE3F2FD),
+                          child: Icon(Icons.data_object, color: Colors.blue),
+                        ),
+                        title: Text("Export DIGGS XML",
+                            style: GoogleFonts.inter()),
+                        subtitle: Text(
+                            "Saves DIGGS 3 XML with test-ready fields",
+                            style: GoogleFonts.inter(
+                                fontSize: 12, color: Colors.grey[600])),
+                        onTap: () async {
+                          final preparedSession =
+                              await _prepareSessionForExport(context, ref);
+                          if (preparedSession == null) {
+                            return;
+                          }
+
+                          final hammer =
+                              ref.read(hammerSelectionProvider).selectedHammer;
+                          final unitSystem =
+                              ref.read(settingsProvider).unitSystem;
+
+                          final exportResult =
+                              await ExportService.saveDiggsXmlToDevice(
+                            preparedSession,
+                            hammer: hammer,
+                            unitSystem: unitSystem,
+                          );
+
+                          ref.read(pileSessionProvider.notifier).clearSession();
+                          if (context.mounted) {
+                            Navigator.of(context)
+                                .popUntil((route) => route.isFirst);
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(exportResult.message),
+                                backgroundColor: exportResult.success
+                                    ? Colors.green[700]
+                                    : Colors.red[700],
+                                duration: const Duration(seconds: 4),
+                              ),
+                            );
+                          }
                         },
                       ),
                       const Divider(indent: 24, endIndent: 24),
@@ -723,7 +874,8 @@ class LogScreen extends ConsumerWidget {
                           backgroundColor: Color(0xFFF5F5F5),
                           child: Icon(Icons.delete_outline, color: Colors.grey),
                         ),
-                        title: Text("Clear Session Data", style: GoogleFonts.inter()),
+                        title: Text("Clear Session Data",
+                            style: GoogleFonts.inter()),
                         onTap: () {
                           Navigator.pop(context);
                           _confirmClearSession(context, ref);
@@ -735,10 +887,84 @@ class LogScreen extends ConsumerWidget {
               ),
             ),
           );
-          }
-        );
+        });
       },
     );
+  }
+
+  Future<SessionState?> _prepareSessionForExport(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
+    final session = ref.read(pileSessionProvider);
+    if (session.projectLatitude != null && session.projectLongitude != null) {
+      return session;
+    }
+
+    final locationEnabled = await Geolocator.isLocationServiceEnabled();
+    if (!locationEnabled) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content:
+                Text('Location services are disabled. Enable GPS to export.'),
+          ),
+        );
+      }
+      return null;
+    }
+
+    var permission = await Geolocator.checkPermission();
+    if (permission == LocationPermission.denied) {
+      permission = await Geolocator.requestPermission();
+    }
+
+    if (permission == LocationPermission.denied ||
+        permission == LocationPermission.deniedForever) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+                'Location permission is required to export with coordinates.'),
+          ),
+        );
+      }
+      return null;
+    }
+
+    try {
+      const locationSettings = LocationSettings(
+        accuracy: LocationAccuracy.high,
+      );
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: locationSettings,
+      ).timeout(const Duration(seconds: 12));
+
+      ref.read(pileSessionProvider.notifier).setProjectCoordinates(
+            latitude: position.latitude,
+            longitude: position.longitude,
+          );
+
+      return ref.read(pileSessionProvider);
+    } on TimeoutException {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Timed out while fetching location for export.'),
+          ),
+        );
+      }
+      return null;
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Unable to fetch location for export: $e'),
+          ),
+        );
+      }
+      return null;
+    }
   }
 
   void _confirmClearSession(BuildContext context, WidgetRef ref) {
@@ -778,10 +1004,10 @@ class LogScreen extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        Text(label, 
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: GoogleFonts.inter(fontSize: 10, color: Colors.grey)),
+        Text(label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: GoogleFonts.inter(fontSize: 10, color: Colors.grey)),
         Text(
           value,
           maxLines: 1,

@@ -47,5 +47,7 @@
 	<true/>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Pile Stroke Log needs access to the microphone to detect hammer blows.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Pile Stroke Log needs location access to capture project coordinates for DIGGS records.</string>
 </dict>
 </plist>

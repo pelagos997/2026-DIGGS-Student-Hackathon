@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Diggs xmlns="http://diggsml.org/schemas/3"
+    xmlns:diggs="http://diggsml.org/schemas/3"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xmlns:xlink="http://www.w3.org/1999/xlink"
+    xmlns:gml="http://www.opengis.net/gml/3.2"
+    xmlns:glr="http://www.opengis.net/gml/3.3/lr"
+    xsi:schemaLocation="http://diggsml.org/schemas/3 https://diggsml.org/schemas/3.0.0/Diggs.xsd"
+    gml:id="diggs_1">
+    <documentInformation>
+        <DocumentInformation gml:id="document_info_1">
+            <creationDate>2026-03-09</creationDate>
+        </DocumentInformation>
+    </documentInformation>
+
+    <project>
+        <Project gml:id="project_Doc_Export_Test">
+            <gml:name>Doc Export Test</gml:name>
+            <gml:name codeSpace="Saximeter">Kansas City, MO</gml:name>
+        </Project>
+    </project>
+
+    <samplingFeature>
+        <Sounding gml:id="sounding_1">
+            <gml:name>1</gml:name>
+            <projectRef xlink:href="#project_Doc_Export_Test"/>
+            <referencePoint>
+                <PointLocation gml:id="reference_1"
+                    srsName="http://www.opengis.net/def/crs/EPSG/0/4979"
+                    srsDimension="3">
+                    <gml:pos>39.099724 -94.578331 30.480</gml:pos>
+                </PointLocation>
+            </referencePoint>
+            <centerLine>
+                <LinearExtent gml:id="centerline_1"
+                    srsName="http://www.opengis.net/def/crs/EPSG/0/4979"
+                    srsDimension="3">
+                    <gml:posList>39.099724 -94.578331 30.480 39.099724 -94.578331 29.870</gml:posList>
+                </LinearExtent>
+            </centerLine>
+            <linearReferencing>
+                <LinearSpatialReferenceSystem gml:id="lsrs_1">
+                    <gml:identifier codeSpace="SAXIMETER">SAX-lsrs_1</gml:identifier>
+                    <glr:linearElement xlink:href="#centerline_1"/>
+                    <glr:lrm>
+                        <glr:LinearReferencingMethod gml:id="lrm_1">
+                            <glr:name>chainage</glr:name>
+                            <glr:type>absolute</glr:type>
+                            <glr:units>ft</glr:units>
+                        </glr:LinearReferencingMethod>
+                    </glr:lrm>
+                </LinearSpatialReferenceSystem>
+            </linearReferencing>
+            <totalMeasuredDepth uom="ft">2.00</totalMeasuredDepth>
+        </Sounding>
+    </samplingFeature>
+
+    <constructionActivity>
+        <PileDrivingActivity gml:id="activity_1">
+            <investigationTarget>Deep Foundation</investigationTarget>
+            <projectRef xlink:href="#project_Doc_Export_Test"/>
+            <samplingFeatureRef xlink:href="#sounding_1"/>
+            <constructionEnvironment>
+                <Environment gml:id="environment_1">
+                    <weather>sunny</weather>
+                </Environment>
+            </constructionEnvironment>
+            <activityDateTime>
+                <TimeInterval gml:id="activity_time_1">
+                    <start>2026-03-09T23:21:31</start>
+                    <end>2026-03-09T23:23:31</end>
+                </TimeInterval>
+            </activityDateTime>
+            <totalDrivenLength uom="ft">2.00</totalDrivenLength>
+            <hammer>
+                <PileDriveHammer gml:id="hammer_1">
+                    <make>Test</make>
+                    <modelNumber>Demo-1</modelNumber>
+                    <hammerType>diesel</hammerType>
+                    <ramWeight uom="klbf">45.000</ramWeight>
+                    <ratedStroke uom="ft">8.00</ratedStroke>
+                    <blowsPerMinuteMin>35</blowsPerMinuteMin>
+                    <blowsPerMinuteMax>55</blowsPerMinuteMax>
+                </PileDriveHammer>
+            </hammer>
+            <lastBlowsData>
+                <LastBlowsData>
+                    <lastBlowsDistance uom="ft">1.00</lastBlowsDistance>
+                    <blowCount>11</blowCount>
+                    <averageStrokeLength uom="ft">2.80</averageStrokeLength>
+                </LastBlowsData>
+            </lastBlowsData>
+            <pileDrivingRecord>
+                <PileDrivingRecord gml:id="record_1">
+                    <pileTipLocation>
+                        <MultiPointLocation gml:id="pile_tip_location_1">
+                            <gml:posList srsName="#lsrs_1" srsDimension="1">1.00 2.00</gml:posList>
+                        </MultiPointLocation>
+                    </pileTipLocation>
+                    <pileDrivingRecordResults>
+                        <ResultSet>
+                            <parameters>
+                                <PropertyParameters gml:id="result_params_1">
+                                    <properties>
+                                        <Property index="1" gml:id="result_params_1_p1">
+                                            <typeData>integer</typeData>
+                                            <propertyClass codeSpace="https://diggsml.org/def/codes/DIGGS/0.1/pil_properties.xml#blow_count">Blow Count</propertyClass>
+                                        </Property>
+                                        <Property index="2" gml:id="result_params_1_p2">
+                                            <typeData>double</typeData>
+                                            <propertyClass codeSpace="https://diggsml.org/def/codes/DIGGS/0.1/pil_properties.xml#pen_increment">Penetration Increment</propertyClass>
+                                            <uom>ft</uom>
+                                        </Property>
+                                        <Property index="3" gml:id="result_params_1_p3">
+                                            <typeData>double</typeData>
+                                            <propertyClass codeSpace="https://diggsml.org/def/codes/DIGGS/0.1/pil_properties.xml#stk_avg">Stroke Length</propertyClass>
+                                            <uom>ft</uom>
+                                        </Property>
+                                    </properties>
+                                </PropertyParameters>
+                            </parameters>
+                            <dataValues>
+                                9,1.00,2.50
+                                11,1.00,2.80
+                            </dataValues>
+                        </ResultSet>
+                    </pileDrivingRecordResults>
+                    <recordType>saximeter</recordType>
+                    <hammerRef xlink:href="#hammer_1"/>
+                    <driveInterval>
+                        <LinearExtent gml:id="record_1_interval">
+                            <gml:posList srsName="#lsrs_1" srsDimension="1">0.00 2.00</gml:posList>
+                        </LinearExtent>
+                    </driveInterval>
+                    <initiationTime>2026-03-09T23:21:31</initiationTime>
+                    <endTime>2026-03-09T23:23:31</endTime>
+                </PileDrivingRecord>
+            </pileDrivingRecord>
+        </PileDrivingActivity>
+    </constructionActivity>
+</Diggs>

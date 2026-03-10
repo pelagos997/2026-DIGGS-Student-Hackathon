@@ -25,7 +25,8 @@ class PileRepository {
     },
   };
 
-  String _getCacheKey(PileType type, UnitSystem unitSystem) => "${type.name}_${unitSystem.name}";
+  String _getCacheKey(PileType type, UnitSystem unitSystem) =>
+      "${type.name}_${unitSystem.name}";
 
   /// Load sections for a specific pile type from CSV
   Future<void> loadSectionsForType(PileType type, UnitSystem unitSystem) async {
@@ -42,18 +43,21 @@ class PileRepository {
 
     try {
       final String rawData = await rootBundle.loadString(fileName);
-      final List<List<dynamic>> csvData = const CsvToListConverter(eol: '\n').convert(rawData);
+      final List<List<dynamic>> csvData =
+          const CsvToListConverter(eol: '\n').convert(rawData);
 
       // Check if first row is header (contains "Section" or similar)
       int startIndex = 0;
       if (csvData.isNotEmpty) {
         final firstCell = csvData[0][0].toString().toLowerCase();
-        if (firstCell.contains('section') || firstCell.contains('size') || firstCell.contains('designation')) {
+        if (firstCell.contains('section') ||
+            firstCell.contains('size') ||
+            firstCell.contains('designation')) {
           startIndex = 1;
         }
       }
 
-      List<PileSection> sections = [];
+      final List<PileSection> sections = [];
       for (int i = startIndex; i < csvData.length; i++) {
         final row = csvData[i];
         if (row.length >= 2) {
@@ -63,7 +67,8 @@ class PileRepository {
 
       _sectionsCache[cacheKey] = sections;
     } catch (e) {
-      print("Error loading pile sections for ${type.displayName} ($unitSystem): $e");
+      print(
+          "Error loading pile sections for ${type.displayName} ($unitSystem): $e");
       _sectionsCache[cacheKey] = []; // Empty list on error
     }
   }
@@ -75,7 +80,8 @@ class PileRepository {
   }
 
   /// Get a specific section by type and size
-  PileSection? getSection(PileType type, String sectionSize, UnitSystem unitSystem) {
+  PileSection? getSection(
+      PileType type, String sectionSize, UnitSystem unitSystem) {
     final sections = _sectionsCache[_getCacheKey(type, unitSystem)] ?? [];
     return sections.firstWhereOrNull((s) => s.sectionSize == sectionSize);
   }
@@ -95,6 +101,7 @@ class PileSelectionState {
   final PileSection? selectedSection; // Contains auto-populated data
   final List<String> availableSectionSizes;
   final bool isLoading;
+  final String? sectionStatusMessage;
 
   PileSelectionState({
     required this.unitSystem,
@@ -104,6 +111,7 @@ class PileSelectionState {
     this.selectedSection,
     this.availableSectionSizes = const [],
     this.isLoading = false,
+    this.sectionStatusMessage,
   });
 
   /// Get available materials based on unit system
@@ -120,7 +128,9 @@ class PileSelectionState {
     final allForMaterial = PileType.forMaterial(selectedMaterial!);
     if (unitSystem == UnitSystem.metric) {
       // For metric, only H-Pile and Pipe Pile (which are Steel)
-      return allForMaterial.where((t) => t == PileType.hPile || t == PileType.pipePile).toList();
+      return allForMaterial
+          .where((t) => t == PileType.hPile || t == PileType.pipePile)
+          .toList();
     }
     return allForMaterial;
   }
@@ -133,19 +143,30 @@ class PileSelectionState {
     PileSection? selectedSection,
     List<String>? availableSectionSizes,
     bool? isLoading,
+    String? sectionStatusMessage,
     bool clearPileType = false,
     bool clearSectionSize = false,
     bool clearSection = false,
     bool clearMaterial = false,
+    bool clearSectionStatusMessage = false,
   }) {
     return PileSelectionState(
       unitSystem: unitSystem ?? this.unitSystem,
-      selectedMaterial: clearMaterial ? null : (selectedMaterial ?? this.selectedMaterial),
-      selectedPileType: clearPileType ? null : (selectedPileType ?? this.selectedPileType),
-      selectedSectionSize: clearSectionSize ? null : (selectedSectionSize ?? this.selectedSectionSize),
-      selectedSection: clearSection ? null : (selectedSection ?? this.selectedSection),
-      availableSectionSizes: availableSectionSizes ?? this.availableSectionSizes,
+      selectedMaterial:
+          clearMaterial ? null : (selectedMaterial ?? this.selectedMaterial),
+      selectedPileType:
+          clearPileType ? null : (selectedPileType ?? this.selectedPileType),
+      selectedSectionSize: clearSectionSize
+          ? null
+          : (selectedSectionSize ?? this.selectedSectionSize),
+      selectedSection:
+          clearSection ? null : (selectedSection ?? this.selectedSection),
+      availableSectionSizes:
+          availableSectionSizes ?? this.availableSectionSizes,
       isLoading: isLoading ?? this.isLoading,
+      sectionStatusMessage: clearSectionStatusMessage
+          ? null
+          : (sectionStatusMessage ?? this.sectionStatusMessage),
     );
   }
 }
@@ -165,7 +186,7 @@ class PileSelectionNotifier extends StateNotifier<PileSelectionState> {
   /// Update unit system (usually called when settings change)
   void updateUnitSystem(UnitSystem unitSystem) {
     if (state.unitSystem == unitSystem) return;
-    
+
     // Reset state when units change as CSVs and available types change
     state = PileSelectionState(unitSystem: unitSystem);
   }
@@ -181,6 +202,7 @@ class PileSelectionNotifier extends StateNotifier<PileSelectionState> {
       clearSectionSize: true,
       clearSection: true,
       availableSectionSizes: [],
+      clearSectionStatusMessage: true,
     );
   }
 
@@ -195,15 +217,24 @@ class PileSelectionNotifier extends StateNotifier<PileSelectionState> {
       clearSectionSize: true,
       clearSection: true,
       availableSectionSizes: [],
+      clearSectionStatusMessage: true,
     );
 
     // Load sections for this pile type and unit system
     await _repository.loadSectionsForType(pileType, state.unitSystem);
 
     // Update state with available section sizes
+    final sectionSizes =
+        _repository.getSectionSizes(pileType, state.unitSystem);
+    final statusMessage = sectionSizes.isEmpty
+        ? "No section data available for ${pileType.displayName} (${state.unitSystem.displayName})."
+        : null;
+
     state = state.copyWith(
-      availableSectionSizes: _repository.getSectionSizes(pileType, state.unitSystem),
+      availableSectionSizes: sectionSizes,
       isLoading: false,
+      sectionStatusMessage: statusMessage,
+      clearSectionStatusMessage: statusMessage == null,
     );
   }
 
@@ -211,7 +242,8 @@ class PileSelectionNotifier extends StateNotifier<PileSelectionState> {
   void selectSectionSize(String? sectionSize) {
     if (sectionSize == null || state.selectedPileType == null) return;
 
-    final section = _repository.getSection(state.selectedPileType!, sectionSize, state.unitSystem);
+    final section = _repository.getSection(
+        state.selectedPileType!, sectionSize, state.unitSystem);
 
     state = state.copyWith(
       selectedSectionSize: sectionSize,
@@ -225,7 +257,7 @@ final pileSelectionProvider =
   final repo = ref.watch(pileRepositoryProvider);
   final settings = ref.watch(settingsProvider);
   final notifier = PileSelectionNotifier(repo, settings.unitSystem);
-  
+
   // We don't need to manually listen here if we just recreate the notifier,
   // but it's better to recreate it when units change to ensure fresh state.
   return notifier;

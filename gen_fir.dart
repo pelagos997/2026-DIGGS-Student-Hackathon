@@ -8,7 +8,7 @@ void main() {
   const double fHigh = 2500.0;
   final List<double> coeffs = [];
 
-  final double mid = (taps - 1) / 2.0;
+  const double mid = (taps - 1) / 2.0;
 
   for (int n = 0; n < taps; n++) {
     double val;
