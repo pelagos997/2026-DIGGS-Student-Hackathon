@@ -1,30 +1,32 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-import 'package:saximeter/main.dart';
+import 'package:pile_stroke_log/core/saved_projects_logic.dart';
+import 'package:pile_stroke_log/screens/saved_projects_screen.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const SaximeterApp());
+  testWidgets('Saved projects screen bootstraps with provider override',
+      (WidgetTester tester) async {
+    final projects = buildMockSavedProjects(
+      userToken: 'demo_user',
+      now: DateTime(2026, 3, 10, 9, 0),
+    );
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          savedProjectsProvider.overrideWith((ref) async => projects),
+        ],
+        child: const MaterialApp(
+          home: SavedProjectsScreen(),
+        ),
+      ),
+    );
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+    await tester.pumpAndSettle();
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    expect(find.text('Saved Projects'), findsOneWidget);
+    expect(find.text('Riverfront Expansion'), findsOneWidget);
+    expect(find.text('Port Terminal Upgrade'), findsOneWidget);
   });
 }

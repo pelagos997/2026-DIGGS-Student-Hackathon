@@ -1,14 +1,24 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:pile_stroke_log/core/saved_projects_logic.dart';
 import 'package:pile_stroke_log/screens/saved_projects_screen.dart';
 
 void main() {
   testWidgets('Saved projects list and directory detail render mock data',
       (WidgetTester tester) async {
+    final mockProjects = buildMockSavedProjects(
+      userToken: 'demo_user',
+      now: DateTime(2026, 3, 9, 10, 30),
+    );
+
     await tester.pumpWidget(
-      const ProviderScope(
-        child: MaterialApp(
+      ProviderScope(
+        overrides: [
+          savedProjectsProvider.overrideWith((ref) async => mockProjects),
+        ],
+        child: const MaterialApp(
           home: SavedProjectsScreen(),
         ),
       ),

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:saximeter/core/hammer_model.dart';
+import 'package:pile_stroke_log/core/hammer_model.dart';
 
 void main() {
   group('Hammer Model Tests', () {

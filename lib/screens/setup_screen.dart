@@ -380,18 +380,24 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                ...UnitSystem.values.map(
-                  (unit) => RadioListTile<UnitSystem>(
-                    title: Text(unit.displayName, style: GoogleFonts.inter()),
-                    value: unit,
-                    groupValue: currentUnit,
-                    activeColor: Colors.blue[800],
-                    onChanged: (val) {
-                      if (val != null) {
-                        ref.read(settingsProvider.notifier).setUnitSystem(val);
-                      }
-                    },
-                  ),
+                SegmentedButton<UnitSystem>(
+                  segments: UnitSystem.values
+                      .map(
+                        (unit) => ButtonSegment<UnitSystem>(
+                          value: unit,
+                          label: Text(unit.displayName,
+                              style: GoogleFonts.inter()),
+                        ),
+                      )
+                      .toList(),
+                  selected: {currentUnit},
+                  showSelectedIcon: false,
+                  onSelectionChanged: (selection) {
+                    if (selection.isEmpty) return;
+                    ref
+                        .read(settingsProvider.notifier)
+                        .setUnitSystem(selection.first);
+                  },
                 ),
               ],
             ),

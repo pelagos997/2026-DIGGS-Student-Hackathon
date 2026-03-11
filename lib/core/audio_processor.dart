@@ -188,7 +188,6 @@ class AudioProcessor extends StateNotifier<SaximeterState> {
 
   double _prevAbsVal = 0.0;
   int _lookForwardEndSample = 0;
-  double _bestPeakInWindow = 0.0;
   int _cooldownUntilSample = 0; // For debounce
 
   // Auto-Sensitivity Tracking
@@ -318,7 +317,6 @@ class AudioProcessor extends StateNotifier<SaximeterState> {
       _rollingMaxAbsVal = 0.0;
       _rollingMaxAbsValSample = 0;
       _lookForwardEndSample = 0;
-      _bestPeakInWindow = 0.0;
       _prevAbsVal = 0.0;
       _envelope = 0.0;
     } catch (e) {

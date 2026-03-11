@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pile_stroke_log/core/export_service.dart';
 import 'package:pile_stroke_log/core/hammer_model.dart';
@@ -58,10 +56,5 @@ void main() {
     expect(xml, contains('<PileDrivingActivity'));
     expect(xml, contains('<pileDrivingRecord>'));
     expect(xml, contains('<ResultSet>'));
-
-    final outFile = File(
-        '/Users/ronanjones/Developer/PileDrivingApp/.tmp/generated_diggs_export.xml');
-    outFile.parent.createSync(recursive: true);
-    outFile.writeAsStringSync(xml);
   });
 }

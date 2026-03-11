@@ -9,6 +9,7 @@ import '../core/pile_session_logic.dart';
 import '../core/audio_processor.dart';
 import '../core/export_service.dart';
 import '../core/hammer_logic.dart';
+import '../core/hammer_model.dart';
 import '../core/pile_logic.dart';
 import '../core/project_sync_service.dart';
 import '../core/settings_logic.dart';
@@ -767,7 +768,8 @@ class LogScreen extends ConsumerWidget {
                           if (!context.mounted) return;
 
                           ref.read(pileSessionProvider.notifier).clearSession();
-                          Navigator.of(context).popUntil((route) => route.isFirst);
+                          Navigator.of(context)
+                              .popUntil((route) => route.isFirst);
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                               content: Text(
@@ -805,7 +807,7 @@ class LogScreen extends ConsumerWidget {
                           final pileState = ref.read(pileSelectionProvider);
                           final unitSystem =
                               ref.read(settingsProvider).unitSystem;
-                          await ExportService.sharePDF(
+                          final shareResult = await ExportService.sharePDF(
                             preparedSession,
                             hammer: hammer,
                             printFrequency: freq,
@@ -814,11 +816,39 @@ class LogScreen extends ConsumerWidget {
                             unitSystem: unitSystem,
                           );
 
-                          ref.read(pileSessionProvider.notifier).clearSession();
-                          if (context.mounted) {
-                            Navigator.of(context)
-                                .popUntil((route) => route.isFirst);
+                          if (!context.mounted) return;
+                          if (!shareResult.success) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(shareResult.message),
+                                backgroundColor: Colors.red[700],
+                                duration: const Duration(seconds: 4),
+                              ),
+                            );
+                            return;
                           }
+
+                          final syncSummary = await _syncXmlForExport(
+                            preparedSession: preparedSession,
+                            hammer: hammer,
+                            unitSystem: unitSystem,
+                          );
+                          if (!context.mounted) return;
+
+                          ref.read(pileSessionProvider.notifier).clearSession();
+                          Navigator.of(context)
+                              .popUntil((route) => route.isFirst);
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                syncSummary.message.isEmpty
+                                    ? shareResult.message
+                                    : '${shareResult.message}\n${syncSummary.message}',
+                              ),
+                              backgroundColor: syncSummary.backgroundColor,
+                              duration: const Duration(seconds: 4),
+                            ),
+                          );
                         },
                       ),
                       const Divider(indent: 24, endIndent: 24),
@@ -852,20 +882,42 @@ class LogScreen extends ConsumerWidget {
                             unitSystem: unitSystem,
                           );
 
-                          ref.read(pileSessionProvider.notifier).clearSession();
-                          if (context.mounted) {
-                            Navigator.of(context)
-                                .popUntil((route) => route.isFirst);
+                          if (!context.mounted) return;
+                          if (!exportResult.success ||
+                              exportResult.filePath == null) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
                                 content: Text(exportResult.message),
-                                backgroundColor: exportResult.success
-                                    ? Colors.green[700]
-                                    : Colors.red[700],
+                                backgroundColor: Colors.red[700],
                                 duration: const Duration(seconds: 4),
                               ),
                             );
+                            return;
                           }
+
+                          final syncResult =
+                              await ProjectSyncService.syncExportedXml(
+                            session: preparedSession,
+                            xmlFilePath: exportResult.filePath!,
+                          );
+                          if (!context.mounted) return;
+
+                          ref.read(pileSessionProvider.notifier).clearSession();
+                          Navigator.of(context)
+                              .popUntil((route) => route.isFirst);
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                syncResult.message.isEmpty
+                                    ? exportResult.message
+                                    : '${exportResult.message}\n${syncResult.message}',
+                              ),
+                              backgroundColor: syncResult.pending
+                                  ? Colors.orange[700]
+                                  : Colors.green[700],
+                              duration: const Duration(seconds: 4),
+                            ),
+                          );
                         },
                       ),
                       const Divider(indent: 24, endIndent: 24),
@@ -889,6 +941,42 @@ class LogScreen extends ConsumerWidget {
           );
         });
       },
+    );
+  }
+
+  Future<({String message, Color backgroundColor})> _syncXmlForExport({
+    required SessionState preparedSession,
+    required Hammer? hammer,
+    required UnitSystem unitSystem,
+  }) async {
+    final xmlResult = await ExportService.saveDiggsXmlToDevice(
+      preparedSession,
+      hammer: hammer,
+      unitSystem: unitSystem,
+    );
+
+    if (!xmlResult.success || xmlResult.filePath == null) {
+      return (
+        message: 'XML upload queued later: ${xmlResult.message}',
+        backgroundColor: const Color(0xFFE65100),
+      );
+    }
+
+    final syncResult = await ProjectSyncService.syncExportedXml(
+      session: preparedSession,
+      xmlFilePath: xmlResult.filePath!,
+    );
+
+    if (syncResult.pending) {
+      return (
+        message: syncResult.message,
+        backgroundColor: const Color(0xFFE65100),
+      );
+    }
+
+    return (
+      message: syncResult.message,
+      backgroundColor: const Color(0xFF2E7D32),
     );
   }
 

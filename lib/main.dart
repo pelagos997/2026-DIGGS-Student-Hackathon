@@ -26,6 +26,10 @@ void main() async {
     'DISABLE_AUTH',
     defaultValue: false,
   );
+  const authRedirectUrl = String.fromEnvironment(
+    'AUTH_REDIRECT_URL',
+    defaultValue: 'com.saximeter.saximeter://login-callback',
+  );
   final supabaseConfigured =
       supabaseUrl.isNotEmpty && supabaseAnonKey.isNotEmpty;
 
@@ -43,6 +47,7 @@ void main() async {
         settingsProvider.overrideWith((ref) => SettingsNotifier(prefs)),
         supabaseEnabledProvider.overrideWithValue(supabaseConfigured),
         authBypassProvider.overrideWithValue(authBypass),
+        authRedirectUrlProvider.overrideWithValue(authRedirectUrl),
       ],
       child: const SaximeterApp(),
     ),
@@ -155,7 +160,8 @@ class _SupabaseConfigurationScreen extends StatelessWidget {
                     const SizedBox(height: 12),
                     const SelectableText(
                       'flutter run --dart-define=SUPABASE_URL=<your-url> '
-                      '--dart-define=SUPABASE_ANON_KEY=<your-anon-key>',
+                      '--dart-define=SUPABASE_ANON_KEY=<your-anon-key> '
+                      '--dart-define=AUTH_REDIRECT_URL=com.saximeter.saximeter://login-callback',
                       style: TextStyle(fontFamily: 'monospace'),
                     ),
                   ],

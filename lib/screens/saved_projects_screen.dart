@@ -89,7 +89,8 @@ class SavedProjectsScreen extends ConsumerWidget {
                     onTap: () {
                       Navigator.of(context).push(
                         MaterialPageRoute(
-                          builder: (_) => ProjectDirectoryScreen(project: project),
+                          builder: (_) =>
+                              ProjectDirectoryScreen(project: project),
                         ),
                       );
                     },
@@ -135,12 +136,14 @@ class SavedProjectsScreen extends ConsumerWidget {
                           Row(
                             children: [
                               _SyncStatusChip(state: project.syncState),
-                              if (project.syncState == SavedProjectSyncState.pending ||
-                                  project.syncState == SavedProjectSyncState.failed)
+                              if (project.syncState ==
+                                      SavedProjectSyncState.pending ||
+                                  project.syncState ==
+                                      SavedProjectSyncState.failed)
                                 TextButton.icon(
                                   onPressed: () async {
-                                    final result =
-                                        await ProjectSyncService.syncPendingUploads();
+                                    final result = await ProjectSyncService
+                                        .syncPendingUploads();
                                     if (!context.mounted) return;
 
                                     ref
@@ -220,15 +223,17 @@ class ProjectDirectoryScreen extends ConsumerWidget {
                   project.syncState == SavedProjectSyncState.failed)
                 TextButton.icon(
                   onPressed: () async {
-                    final result = await ProjectSyncService.syncPendingUploads();
+                    final result =
+                        await ProjectSyncService.syncPendingUploads();
                     if (!context.mounted) return;
 
                     ref.read(savedProjectsRefreshTickProvider.notifier).state++;
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
                         content: Text(result.message),
-                        backgroundColor:
-                            result.pending ? Colors.orange[700] : Colors.green[700],
+                        backgroundColor: result.pending
+                            ? Colors.orange[700]
+                            : Colors.green[700],
                         duration: const Duration(seconds: 4),
                       ),
                     );
@@ -248,7 +253,8 @@ class ProjectDirectoryScreen extends ConsumerWidget {
               onPressed: () async {
                 final allProjects = allProjectsAsync.value ?? [project];
                 final result =
-                    await ProjectsExportService.exportAllProjectsAsZip(allProjects);
+                    await ProjectsExportService.exportAllProjectsAsZip(
+                        allProjects);
                 if (!context.mounted) return;
 
                 ScaffoldMessenger.of(context).showSnackBar(

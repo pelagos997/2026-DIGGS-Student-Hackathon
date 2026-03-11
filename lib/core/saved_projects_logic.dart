@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -174,7 +175,8 @@ class SavedProject {
     if (rawFiles is List) {
       for (final item in rawFiles) {
         if (item is Map) {
-          fileList.add(SavedProjectFile.fromJson(Map<String, dynamic>.from(item)));
+          fileList
+              .add(SavedProjectFile.fromJson(Map<String, dynamic>.from(item)));
         }
       }
     }
@@ -208,15 +210,18 @@ class SavedProject {
 
 final savedProjectsRefreshTickProvider = StateProvider<int>((ref) => 0);
 
-final localProjectsRepositoryProvider = Provider<LocalProjectsRepository>((ref) {
+final localProjectsRepositoryProvider =
+    Provider<LocalProjectsRepository>((ref) {
   return LocalProjectsRepository();
 });
 
-final cloudProjectsRepositoryProvider = Provider<CloudProjectsRepository>((ref) {
+final cloudProjectsRepositoryProvider =
+    Provider<CloudProjectsRepository>((ref) {
   return CloudProjectsRepository();
 });
 
-final savedProjectsControllerProvider = Provider<SavedProjectsController>((ref) {
+final savedProjectsControllerProvider =
+    Provider<SavedProjectsController>((ref) {
   return SavedProjectsController();
 });
 
@@ -266,7 +271,8 @@ class LocalProjectsRepository {
 
     final byProjectKey = <String, _LocalProjectAccumulator>{};
 
-    await for (final entity in userRoot.list(recursive: true, followLinks: false)) {
+    await for (final entity
+        in userRoot.list(recursive: true, followLinks: false)) {
       if (entity is! File) {
         continue;
       }
@@ -344,14 +350,15 @@ class LocalProjectsRepository {
 
   Future<Directory> _resolveUserRootDirectory(String userToken) async {
     if (Platform.isAndroid) {
-      final downloadsRoot = Directory('/storage/emulated/0/Download/PileStrokeLog');
+      final downloadsRoot =
+          Directory('/storage/emulated/0/Download/PileStrokeLog');
       if (await downloadsRoot.exists()) {
         return Directory('${downloadsRoot.path}/$userToken');
       }
 
       final externalDir = await getExternalStorageDirectory();
-      final base = externalDir?.path ??
-          (await getApplicationDocumentsDirectory()).path;
+      final base =
+          externalDir?.path ?? (await getApplicationDocumentsDirectory()).path;
       return Directory('$base/PileStrokeLog/$userToken');
     }
 
@@ -413,8 +420,8 @@ class CloudProjectsRepository {
             extension: fileRow['extension'] as String? ?? 'xml',
             savedAt: DateTime.tryParse(fileRow['saved_at'] as String? ?? '') ??
                 DateTime.fromMillisecondsSinceEpoch(0),
-            sizeKb: (((fileRow['size_bytes'] as num?)?.toInt() ?? 0) / 1024)
-                .ceil(),
+            sizeKb:
+                (((fileRow['size_bytes'] as num?)?.toInt() ?? 0) / 1024).ceil(),
             absolutePath: absolutePath,
             storagePath: storagePath,
             uploadStatus: fileRow['upload_status'] as String? ?? 'uploaded',
@@ -464,7 +471,7 @@ class CloudProjectsRepository {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(
       '$_cachePrefix$userId',
-      '[${projects.map((project) => project.toJson()).join(',')}]',
+      jsonEncode(projects.map((project) => project.toJson()).toList()),
     );
   }
 
@@ -495,19 +502,18 @@ class CloudProjectsRepository {
         .toList();
   }
 
-  List<Map> _asList(String raw) {
-    final decoded = (raw.isEmpty ? const [] :
-        (raw[0] == '[' ? raw : '[]'));
-    final parsed = decoded == '[]' ? <dynamic>[] :
-        (jsonDecodeSafe(decoded) as List<dynamic>? ?? <dynamic>[]);
-    return parsed.whereType<Map>().toList();
-  }
-
-  dynamic jsonDecodeSafe(String value) {
+  List<Map<String, dynamic>> _asList(String raw) {
     try {
-      return const JsonDecoder().convert(value);
+      final parsed = jsonDecode(raw);
+      if (parsed is! List) {
+        return [];
+      }
+      return parsed
+          .whereType<Map>()
+          .map((value) => Map<String, dynamic>.from(value))
+          .toList();
     } catch (_) {
-      return null;
+      return [];
     }
   }
 
@@ -580,8 +586,8 @@ class SavedProjectsController {
       location: _preferRemoteText(remote.location, local.location),
       contractor: _preferRemoteText(remote.contractor, local.contractor),
       inspector: _preferRemoteText(remote.inspector, local.inspector),
-      substructureElement:
-          _preferRemoteText(remote.substructureElement, local.substructureElement),
+      substructureElement: _preferRemoteText(
+          remote.substructureElement, local.substructureElement),
       pileNumber: _preferRemoteText(remote.pileNumber, local.pileNumber),
       lastUpdated: local.lastUpdated.isAfter(remote.lastUpdated)
           ? local.lastUpdated

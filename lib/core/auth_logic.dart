@@ -55,18 +55,27 @@ class UserAuthState {
 
 final supabaseEnabledProvider = Provider<bool>((ref) => false);
 final authBypassProvider = Provider<bool>((ref) => false);
+final authRedirectUrlProvider = Provider<String?>((ref) => null);
 
 final authProvider = StateNotifierProvider<AuthNotifier, UserAuthState>((ref) {
   final enabled = ref.watch(supabaseEnabledProvider);
-  return AuthNotifier(enabled: enabled);
+  final redirectUrl = ref.watch(authRedirectUrlProvider);
+  return AuthNotifier(
+    enabled: enabled,
+    emailRedirectTo: redirectUrl,
+  );
 });
 
 class AuthNotifier extends StateNotifier<UserAuthState> {
   final supa.SupabaseClient? _client;
+  final String? _emailRedirectTo;
   StreamSubscription<supa.AuthState>? _authSubscription;
 
-  AuthNotifier({required bool enabled})
-      : _client = enabled ? _tryGetClient() : null,
+  AuthNotifier({
+    required bool enabled,
+    String? emailRedirectTo,
+  })  : _emailRedirectTo = _normalizeRedirect(emailRedirectTo),
+        _client = enabled ? _tryGetClient() : null,
         super(enabled
             ? const UserAuthState.loading()
             : const UserAuthState.disabled()) {
@@ -90,6 +99,13 @@ class AuthNotifier extends StateNotifier<UserAuthState> {
     } catch (_) {
       return null;
     }
+  }
+
+  static String? _normalizeRedirect(String? value) {
+    if (value == null) return null;
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) return null;
+    return trimmed;
   }
 
   void _hydrateFromSession() {
@@ -183,6 +199,7 @@ class AuthNotifier extends StateNotifier<UserAuthState> {
       final response = await _client.auth.signUp(
         email: normalizedEmail,
         password: password,
+        emailRedirectTo: _emailRedirectTo,
       );
 
       final session = response.session;
